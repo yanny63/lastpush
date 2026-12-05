@@ -17,13 +17,8 @@ import secrets
 import hashlib
 from typing import Optional
 from uuid import UUID
-import resend
-from resend.exceptions import ResendError
 
 dotenv.load_dotenv()
-
-MAIL_USER = os.getenv("MAIL_USER")
-resend.api_key = os.getenv("RESEND_API_KEY")
 
 base_url = os.getenv("BASE_URL")
 
