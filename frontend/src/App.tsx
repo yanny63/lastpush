@@ -8,7 +8,6 @@ const Login = lazy(() => import("./components/auth/login"))
 const Register = lazy(() => import("./components/auth/register"))
 import { Routes, Route, useLocation } from "react-router-dom"
 import { ScrollToHash } from "./utils/scroll_hash"
-const Verify = lazy(() => import("./components/auth/verify"))
 const Profile = lazy(() => import("./components/profile"))
 const Trening = lazy(() => import("./components/trening"))
 const NewWorkout = lazy(() => import("./components/newWorkout"))
@@ -55,7 +54,6 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/register" element={<Register />} />
             <Route path="/login" element={<Login />} />
-            <Route path="/verify" element={<Verify />} />
             <Route path="/profile/:id" element={<Profile />} />
             <Route path="/trening" element={<Trening />} />
             <Route path="/newWorkout" element={<NewWorkout />} />

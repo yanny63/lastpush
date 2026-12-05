@@ -2,7 +2,6 @@ from fastapi import FastAPI, Form, HTTPException, Query, WebSocket, Depends, Web
 from fastapi.security import OAuth2PasswordBearer
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
-from fastapi_mail import MessageType, ConnectionConfig, FastMail, MessageSchema
 from fastapi.staticfiles import StaticFiles
 import psycopg2
 from psycopg2 import pool
@@ -18,20 +17,13 @@ import secrets
 import hashlib
 from typing import Optional
 from uuid import UUID
+import resend
+from resend.exceptions import ResendError
 
 dotenv.load_dotenv()
 
-conf = ConnectionConfig(
-  MAIL_USERNAME=os.getenv("MAIL_USER"),
-  MAIL_PASSWORD=os.getenv("MAIL_PASSWORD"),
-  MAIL_FROM=os.getenv("MAIL_USER"),
-  MAIL_PORT=465,
-  MAIL_SERVER="smtp.gmail.com",
-  MAIL_STARTTLS=False,
-  MAIL_SSL_TLS=True,
-  USE_CREDENTIALS=True,
-  VALIDATE_CERTS=True,
-)
+MAIL_USER = os.getenv("MAIL_USER")
+resend.api_key = os.getenv("RESEND_API_KEY")
 
 base_url = os.getenv("BASE_URL")
 
@@ -111,56 +103,6 @@ async def execute(query, params=None):
 async def execute_get_one(query, params=None):
   return await run_in_threadpool(_execute_get_one, query, params)
 
-async def sendEmail(username: str, email: str, link: str):
-    message = MessageSchema(
-        recipients=[email],
-        subject="LastPush - Weryfikacja Konta",
-        body=f"""<!DOCTYPE html>
-          <html lang="pl">
-          <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          </head>
-          <body style="margin:0; padding:0; background-color:#f4f4f4; font-family: Arial, Helvetica, sans-serif;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f4; padding: 48px 0;">
-              <tr>
-                <td align="center">
-                  <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background-color:#ffffff; border-radius: 8px; padding: 32px;">
-                    <tr>
-                      <td align="center" style="padding-bottom: 16px; border-bottom: 1px solid rgba(0,0,0,0.1);">
-                        <h1 style="margin:0; font-size: 20px; color:#000;">Witaj {username}!</h1>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td align="center" style="padding: 20px 0; color:#333; font-size: 14px;">
-                        Dziękujemy za rejestrację.
-                      </td>
-                    </tr>
-                    <tr>
-                      <td align="center">
-                        <a href="{link}"
-                          style="display:inline-block; background-color:#007AFF; color:#ffffff;
-                                  text-decoration:none; font-weight:bold; font-size:16px;
-                                  padding:16px 20px; border-radius:16px;">
-                          Potwierdź konto
-                        </a>
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-            </table>
-          </body>
-          </html>""",
-        subtype=MessageType.html,
-    )
-    try:
-        await FastMail(conf).send_message(message)
-        print(f"Email sent to {email}")
-    except Exception as e:
-        print(f"Failed to send email: {e}")
-        raise
-
 class Email(BaseModel):
   email: EmailStr
 
@@ -182,21 +124,8 @@ async def register(user: User):
 
   try:
     row = await execute_get_one(
-      "INSERT INTO users (username, email, password, verified) VALUES (%s, %s, %s, %s) RETURNING id", (username, email, b.decode(), False)
+      "INSERT INTO users (username, email, password, verified) VALUES (%s, %s, %s, %s) RETURNING id", (username, email, b.decode(), True)
     )
-    token = secrets.token_urlsafe(32)
-    token_to_db = hashlib.sha256(token.encode()).hexdigest()
-    expires = datetime.now(timezone.utc) + timedelta(minutes=30)
-    link = f"https://{base_url}/verify?token={token}"
-    register_session = secrets.token_urlsafe(32)
-    await execute(
-      "INSERT INTO verification (id, user_id, token, session, expires) VALUES (%s, %s, %s, %s, %s)", (register_session, row.get("id"), token_to_db, register_session, expires)
-    )
-    await sendEmail(username, email, link)
-
-    return {
-      "register_session": register_session
-    }
   
   except UniqueViolation as e:
     constraint = e.diag.constraint_name
@@ -210,30 +139,6 @@ async def register(user: User):
 from utils.ws import RegistrationWebsockets
 registrationWs = RegistrationWebsockets()
 
-@app.post("/verify")
-async def verify(token: str = Query(...)):
-  try:
-    db_token = hashlib.sha256(token.encode()).hexdigest()
-    verification = await fetch_one(
-      "SELECT user_id, session, expires FROM verification WHERE token = %s", (db_token,)
-    )
-    if not verification:
-      raise HTTPException(status_code=404, detail="User nie istnieje")
-
-    await execute(
-      "UPDATE users SET verified = %s WHERE id = %s", (True, verification.get("user_id"))
-    )
-    await execute(
-      "UPDATE verification SET used_at = NOW() WHERE token = %s", (db_token,)
-    )
-    session = verification.get("session")
-    await registrationWs.verify(session, {"type": "verification", "verified": True})
-
-  except jwt.ExpiredSignatureError:
-    raise HTTPException(status_code=400, detail="Token wygasł")
-  except jwt.InvalidTokenError:
-    raise HTTPException(status_code=400, detail="Nieprawidłowy token")
-
 class Login(BaseModel):
   identifier: str
   password: str
@@ -246,9 +151,6 @@ async def login(user: Login):
 
   if not u:
     raise HTTPException(status_code=401, detail="Nieprawidłowy login lub hasło")
-
-  if not u.get("verified"):
-    raise HTTPException(status_code=403, detail="Niezweryfikowane konto")
   
   if not passwords.checkPassword(u.get('password'), user.password):
     raise HTTPException(status_code=401, detail="Nieprawidłowy email lub hasło")
@@ -519,9 +421,9 @@ async def find_workout(schema_id: str, token: str = Depends(auth_scheme)):
   try:
     payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
   except jwt.ExpiredSignatureError:
-    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate:" "Bearer"})
+    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
   except jwt.InvalidTokenError:
-    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate:" "Bearer"})
+    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
 
   user_id = payload.get("sub")
 
@@ -561,9 +463,9 @@ async def new_session(schema_id: str = Query(...), name: str = Query(...), token
   try:
     payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
   except jwt.ExpiredSignatureError:
-    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate:" "Bearer"})
+    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
   except jwt.InvalidTokenError:
-    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate:" "Bearer"})
+    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
 
   user_id = payload.get("sub")
 
@@ -641,9 +543,9 @@ async def finish_session(session_id: str, session: SessionUpdate, token: str = D
   try:
     payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
   except jwt.ExpiredSignatureError:
-    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate:" "Bearer"})
+    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
   except jwt.InvalidTokenError:
-    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate:" "Bearer"})
+    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
 
   user_id = payload.get('sub')
   conn = conn_pool.getconn()
@@ -666,3 +568,30 @@ async def finish_session(session_id: str, session: SessionUpdate, token: str = D
       raise
     finally:
       conn_pool.putconn(conn)
+
+@app.get("/api/workouts/count")
+async def get_monthly_workout_count(year: str = Query(...), month: str = Query(...), token: str = Depends(auth_scheme)):
+  if not token:
+    raise HTTPException(401, detail="Brak tokenu", headers={"WWW-Authenticate": "Bearer"})
+
+  try:
+    payload = jwt.decode(token, SECRET_KEY, ["HS256"])
+  except jwt.ExpiredSignatureError as e:
+    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
+  except jwt.InvalidTokenError:
+    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
+
+  month = int(month)
+  year = int(year)
+  start = datetime(year, month + 1, 1, tzinfo=timezone.utc)
+
+  if month == 11:
+    end = datetime(year, 1, 1, tzinfo=timezone.utc)
+  else:
+    end = datetime(year, month + 2, 1, tzinfo=timezone.utc)
+
+  count = await fetch_one(
+    """SELECT COUNT(*) FROM workouts WHERE user_id = %s AND ended_at >= %s AND ended_at < %s AND status = %s""", (payload.get("sub"), start, end, 'finished')
+  )
+  
+  return count

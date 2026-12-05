@@ -5,6 +5,7 @@ import { IconArrowNarrowRight, IconCheck, IconEye, IconEyeOff, IconLock, IconMai
 import gsap from "gsap";
 import DrawSVGPlugin from "gsap/DrawSVGPlugin";
 import useRegConnect from "../../utils/regWs";
+import { useNavigate } from "react-router-dom";
 const API_URL = import.meta.env.VITE_BACKEND_ADDRESS
 
 gsap.registerPlugin(DrawSVGPlugin)
@@ -33,6 +34,8 @@ export function Google({ w = 24, h = 24 }: {w?: number, h?: number}) {
   }
 
 export default function Register() {
+  const navigate = useNavigate()
+
   const [ chosenType, setChosenType ] = useState<AuthType>("email")
   const [ nickname, setNickname ] = useState<string>("")
   const [ email, setEmail ] = useState<string>("")
@@ -60,12 +63,8 @@ export default function Register() {
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [ registerError, setRegisterError ] = useState<string | null>(null)
-  const [ veryfing, setVeryfing ] = useState(false)
   const [ registering, setRegistering ] = useState(false)
 
-  const [session, setSession] = useState<string | null>(null)
-
-  useRegConnect(session, email, password)
   const register = async (user: Credentials) => {
     setRegistering(true)
     const res = await fetch(`${API_URL}/register`, {
@@ -87,11 +86,8 @@ export default function Register() {
     }
 
     const data = await res.json()
-    const session = data.register_session
-    console.log(session)
-    setSession(session)
-    setVeryfing(true)
     setRegistering(false)
+    navigate("/")
   }
 
   useEffect(() => {
@@ -104,7 +100,6 @@ export default function Register() {
   const descriptionRef = useRef<HTMLSpanElement | null>(null)
   
   useEffect(() => {
-    if (!veryfing) return
     if (!iconRef.current) return
 
     const tl = gsap.timeline({
@@ -151,7 +146,7 @@ export default function Register() {
       duration: 0.35,
       ease: "bounce.out"
     })
-  }, [veryfing])
+  }, [])
 
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const handleInputKey = (e: React.KeyboardEvent) => {
@@ -163,8 +158,6 @@ export default function Register() {
 
   return (
     <div className="register-container">
-      <AnimatePresence>
-      { !veryfing ? 
       <motion.div initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transform: 'translateX(-80px)' }} transition={{ duration: 0.3 }}>
       <div className="register-left-side">
         <div className="register-header">
@@ -307,20 +300,6 @@ export default function Register() {
         
       </div>
       </motion.div>
-      : 
-      <motion.div className="mail-sent" ref={mailSentRef}>
-        <div className="mail-icon" ref={iconRef}>
-          <IconMailForward stroke={2} />
-        </div>
-        <header className="mail-sent-header">
-          <div className="mail-header-wrapper" ref={titleRef}>
-            <h2>Sprawdź swoją skrzynkę</h2>
-          </div>
-          <span ref={descriptionRef}>Wysłaliśmy Ci wiadomość z linkiem weryfikacyjnym</span>
-        </header>
-      </motion.div>
-      }
-      </AnimatePresence>
     </div>
   )
 }

@@ -68,6 +68,27 @@ export default function Trening() {
 
   const [ workouts, setWorkouts ] = useState<Array<Workout> | null>(null)
   const [ nextWorkout, setNextWorkout ] = useState<NextWorkout | null>(null)
+  const [ workoutsTMonth, setWorkoutsTMonth ] = useState(0)
+
+  async function monthlyWorkouts() {
+    const month = new Date().getMonth()
+    const token = localStorage.getItem("access-token")
+    if (!token) return
+    try {
+      const res = await fetch(`${API_URL}/api/workouts/count?year=2026&month=${month}`, {
+        headers: {"Authorization": `Bearer ${token}`}
+      })
+      if (!res.ok) {
+        throw new Error("Nie udało się pobrać liczby treningów")
+      }
+      const data = await res.json()
+      if (data.count) {
+        setWorkoutsTMonth(data.count)
+      }
+    } catch (e) {
+      console.log(e)
+    }
+  }
 
   async function checkAvailability() {
     const token = localStorage.getItem("access-token")
@@ -162,7 +183,7 @@ export default function Trening() {
               <span>{t() === 1 ? "Trening" : t() === 2 ? "Treningi" : "Treningów"}</span>
             </div>
             <div className="s-t">
-              <h3>12</h3>
+              <h3>{ workoutsTMonth }</h3>
               <span>Sesji w miesiącu</span>
             </div>
             <div className="s-t">
@@ -220,7 +241,7 @@ export default function Trening() {
                   </main>
                   <footer className="w-f">
                     <span className="greyish">{ workout.exercises.length } ćwiczenia</span>
-                    <button className="b-o">Otwórz <IconArrowNarrowRight stroke={1} /></button>
+                    <button className="b-o" onClick={() => {navigate(`/workout/${workout.id}/start`)}}>Otwórz <IconArrowNarrowRight stroke={1} /></button>
                   </footer>
                 </div>
               ))}
@@ -233,6 +254,7 @@ export default function Trening() {
 
   useEffect(() => {
     checkAvailability()
+    monthlyWorkouts()
   }, [])
 
   const navigate = useNavigate()
