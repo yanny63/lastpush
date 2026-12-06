@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { IconUser, IconQuestionMark, IconBell, IconUsers, IconX, IconShoppingCart, IconMoneybag, IconSettings, IconCreditCard, IconMoon, IconLogout } from "@tabler/icons-react"
 import { AnimatePresence, motion } from "framer-motion"
 import { Link } from "react-router-dom"
 import useUser from "../contexts/userContext"
-import { setUpProfile } from "../utils/utils"
 import { Circle } from "./shared"
+import type { notificationsProps } from "../utils/types"
 
 function Elo() {
   const [ eloAnimated, setEloAnimated ] = useState<boolean>(false) 
@@ -125,7 +125,7 @@ function UserProfile() {
                 <span className={prefersDark ? "theme-toggle prefers-dark" : "theme-toggle"}></span>
               </button>
             </div>
-            <div className="account-option" onClick={() => {_logout()}}>
+            <div className="account-option red" onClick={() => {_logout()}}>
               <IconLogout stroke={2} />
               <span>Wyloguj</span>
             </div>
@@ -136,15 +136,9 @@ function UserProfile() {
   )
 }
 
-function Notifications() {
+function Notifications({ notifications, setNotifications }: notificationsProps) {
   const [ open, setOpen ] = useState<boolean>(false)
-  const [ notifications, setNotifications ] = useState(0)
-
-  useEffect(() => {
-    let n = 0
-    if (setUpProfile()) n++
-    setNotifications(n)
-  }, [])
+  
   return (
     <>
       <div className="notifications" onClick={() => {setOpen(prev => !prev)}}>
@@ -184,7 +178,7 @@ function Friends() {
 }
 
 
-export default function RightBar() {
+export default function RightBar({ notifications, setNotifications }: notificationsProps) {
   const ref = useRef<HTMLDivElement>(null)
   
   useEffect(() => {
@@ -208,7 +202,7 @@ export default function RightBar() {
         <Elo />
         <div className="separator"></div>
         <div className="community">
-          <Notifications />
+          <Notifications notifications={notifications} setNotifications={setNotifications} />
           <Friends />
         </div>
       </div>

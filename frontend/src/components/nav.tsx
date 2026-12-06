@@ -6,8 +6,9 @@ import "../css/nav.css"
 import { IconBell, IconCreditCard, IconLogout, IconMoneybag, IconMoon, IconSettings, IconShoppingCart, IconUser, IconX } from "@tabler/icons-react"
 import useUser from "../contexts/userContext"
 import { Circle } from "./shared"
+import type { notificationsProps } from "../utils/types"
 
-function Nav({ navVisibleRef }: {navVisibleRef: React.RefObject<boolean>}) {
+function Nav({ navVisibleRef, notifications }: {navVisibleRef: React.RefObject<boolean>, notifications: notificationsProps}) {
   const navigate = useNavigate()
   const { user, logout } = useUser()
 
@@ -82,7 +83,10 @@ function Nav({ navVisibleRef }: {navVisibleRef: React.RefObject<boolean>}) {
   function Notifications() {
     return (
       <div className="nav-notifications">
-        <IconBell stroke={2} />
+        <div className="noti-wrapper">
+          <IconBell stroke={2} />
+          { notifications.notifications > 0 && <div className="notification-count"></div>}
+        </div>
       </div>
     )
   }
@@ -171,58 +175,60 @@ function Nav({ navVisibleRef }: {navVisibleRef: React.RefObject<boolean>}) {
             }
           </motion.div> }
           { profileOpen && 
-          <motion.div className="nav-mobile-options-profile" initial={{ height: 0, opacity: 0 }} animate={{ height: "100dvh", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3 }}>
-            <div className="profile-header nav-p">
-              <div className="profile-picture">
-                <Avatar />
-              </div>
-              <div className="profile-info">
-                <span className="nickname">{ user?.username }</span>
-                <span className="status-container">
-                  <Circle />
-                  <span className="status">Online</span>
-                </span>
-              </div>
-              <div className="close-button" onClick={() => {setProfileOpen(false)}}>
-                <IconX stroke={2} />
-              </div>
-            </div>
-            <div className="profile-shop nav-p">
-              <Link to={'/shop'} className="available-points white">
-                <IconShoppingCart className="shop-icon" stroke={2} />
-                <span className="points">1204</span>
-                <span className="shop">Kupuj</span>
-              </Link>
-              <Link to={'/shop'} className="available-points white">
-                <IconMoneybag className="shop-icon" stroke={2} />
-                <span className="available">4</span>
-                <span className="shop">Dostępne</span>
-              </Link>
-            </div>
-            <div className="go-to-profile">
-              <Link to={`/profile/${user!.id}`} className="view-profile">
-                <span>Przejdź do profilu</span>
-              </Link>
-            </div>
-            <div className="separator"></div>
-            <div className="account-options nav-p">
-              { accountOptions.map((option) => (
-                <div key={option.text} className="account-option nav-p-o">
-                  { option.svg }
-                  <span>{option.text}</span>
+          <motion.div className="nav-mobile-options-profile" initial={{ y: "100%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: "100%", opacity: 0 }} transition={{ duration: 0.3 }}>
+            <div className="nav-mobile-inner">
+              <div className="profile-header nav-p">
+                <div className="profile-picture">
+                  <Avatar />
                 </div>
-              ))}
-              <div className="prefered-theme nav-p-o">
-                <IconMoon stroke={2} />
-                <span className="theme-toggle-text">Tryb Ciemny</span>
-                <button type="button" className={prefersDark ? "theme-toggle-container prefers-dark" : "theme-toggle-container"} aria-pressed={prefersDark} aria-label="Przełącz tryb ciemny"
-                onClick={() => {setPrefersDark(prev => !prev)}}>
-                  <span className={prefersDark ? "theme-toggle prefers-dark" : "theme-toggle"}></span>
-                </button>
+                <div className="profile-info">
+                  <span className="nickname">{ user?.username }</span>
+                  <span className="status-container">
+                    <Circle />
+                    <span className="status">Online</span>
+                  </span>
+                </div>
+                <div className="close-button" onClick={() => {setProfileOpen(false)}}>
+                  <IconX stroke={2} />
+                </div>
               </div>
-              <div className="account-option nav-p-o" onClick={() => {_logout()}}>
-                <IconLogout stroke={2} />
-                <span>Wyloguj</span>
+              <div className="profile-shop nav-p">
+                <Link to={'/shop'} className="available-points white">
+                  <IconShoppingCart className="shop-icon" stroke={2} />
+                  <span className="points">1204</span>
+                  <span className="shop">Kupuj</span>
+                </Link>
+                <Link to={'/shop'} className="available-points white">
+                  <IconMoneybag className="shop-icon" stroke={2} />
+                  <span className="available">4</span>
+                  <span className="shop">Dostępne</span>
+                </Link>
+              </div>
+              <div className="go-to-profile">
+                <Link to={`/profile/${user!.id}`} className="view-profile">
+                  <span>Przejdź do profilu</span>
+                </Link>
+              </div>
+              <div className="separator"></div>
+              <div className="account-options nav-p">
+                { accountOptions.map((option) => (
+                  <div key={option.text} className="account-option nav-p-o">
+                    { option.svg }
+                    <span>{option.text}</span>
+                  </div>
+                ))}
+                <div className="prefered-theme nav-p-o">
+                  <IconMoon stroke={2} />
+                  <span className="theme-toggle-text">Tryb Ciemny</span>
+                  <button type="button" className={prefersDark ? "theme-toggle-container prefers-dark" : "theme-toggle-container"} aria-pressed={prefersDark} aria-label="Przełącz tryb ciemny"
+                  onClick={() => {setPrefersDark(prev => !prev)}}>
+                    <span className={prefersDark ? "theme-toggle prefers-dark" : "theme-toggle"}></span>
+                  </button>
+                </div>
+                <div className="account-option nav-p-o red" onClick={() => {_logout()}}>
+                  <IconLogout stroke={2} />
+                  <span>Wyloguj</span>
+                </div>
               </div>
             </div>
           </motion.div>}

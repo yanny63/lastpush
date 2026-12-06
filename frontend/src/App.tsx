@@ -1,4 +1,4 @@
-import { useRef, useEffect, lazy } from "react"
+import { useRef, useEffect, lazy, useState } from "react"
 import { motion } from "motion/react"
 const Home = lazy(() => import("./components/home"))
 const Nav = lazy(() => import("./components/nav"))
@@ -14,6 +14,7 @@ const NewWorkout = lazy(() => import("./components/newWorkout"))
 const WorkoutStart = lazy(() => import("./components/workoutStart"))
 const Workout = lazy(() => import("./components/workout"))
 import useUser from "./contexts/userContext"
+import { setUpProfile } from "./utils/utils"
 
 export default function App() {
   const navVisibleRef = useRef<boolean>(true)
@@ -43,10 +44,18 @@ export default function App() {
     getUser()
   }, [getUser])
 
+  const [ notifications, setNotifications ] = useState(0)
+
+  useEffect(() => {
+    let n = 0
+    if (setUpProfile()) n++
+    setNotifications(n)
+  }, [])
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }} className="app-container">
       <ScrollToHash />
-      { !hideNav && <Nav navVisibleRef={navVisibleRef} /> }
+      { !hideNav && <Nav navVisibleRef={navVisibleRef} notifications={{ notifications, setNotifications }}/> }
       <div className="app-body">
         <LeftSideBar />
         <main className="main-content">
@@ -61,7 +70,7 @@ export default function App() {
             <Route path="/workout/:id/session/:session" element={<Workout />} />
           </Routes>
         </main>
-        <RightBar />
+        <RightBar notifications={notifications} setNotifications={setNotifications} />
       </div>
     </motion.div>
   )

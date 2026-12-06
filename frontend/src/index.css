@@ -48,6 +48,7 @@
   --bg-tertiary: #E5E5EA;
   --bg-elevated: #FFFFFF;
   --bg-gradient: linear-gradient(90deg, var(--color-indigo) 0%, var(--accent-blue) 50%, var(--accent-blue) 100%);
+  --bg-red-op: #FF3B302B;
  
   --text-primary: #000000;
   --text-secondary: rgba(60, 60, 67, 0.6);
