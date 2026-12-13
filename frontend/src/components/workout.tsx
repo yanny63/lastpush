@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router-dom"
-import { calculateDuration, type Workout, get_most_common, equipment_photos, getExerciseLabel , type WorkoutSession, type ExerciseSet } from "../utils/workout"
+import { calculateDuration, type Workout, get_most_common, equipment_photos, getExerciseLabel , type WorkoutSession, type ExerciseSet, save_workout_indexed, update_session } from "../utils/workout"
 import { ReturnTo, WorkoutLogo } from "./shared"
 import "../css/workout.css"
 import { IconArrowNarrowLeft, IconBarbell, IconBulb, IconCalendar, IconCheck, IconChevronRight, IconClock, IconFlag, IconHelpCircle, IconHome, IconLogs, IconMaximize, IconPlayerPause, IconPlayerPlay, IconStack2, IconTarget, IconTargetArrow, IconX } from "@tabler/icons-react"
@@ -34,6 +34,11 @@ export default function Workout() {
   const [ currentExercise, setCurrentExercise ] = useState(1)
 
   useEffect(() => {
+    if (!workout) return
+    save_workout_indexed(workout)
+  }, [workout])
+
+  useEffect(() => {
     if (!window.matchMedia("(max-width: 1024px)").matches) return
     const steps = stepsRef.current
     const selected = steps?.querySelector<HTMLElement>('[aria-current="step"]')
@@ -53,7 +58,9 @@ export default function Workout() {
   }, [sectionRef])
 
   useEffect(() => {
-    if (!state) return
+    if (!state) {
+      return
+    }
     setWorkout(state.workout)
   }, [])
 
@@ -109,11 +116,11 @@ export default function Workout() {
 
   // const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor(seconds / 60)
-  const sec = seconds % 60
+  const sec = Math.floor(seconds % 60)
 
   const h = Math.floor(workoutDuration / 3600)
   const m = Math.floor(workoutDuration / 60)
-  const s = workoutDuration % 60
+  const s = Math.floor(workoutDuration % 60)
 
   async function animateExit() {
     sectionRef.current?.classList.add("session-exit")
@@ -153,7 +160,7 @@ export default function Workout() {
     }) 
   }
 
-  function completeSet(id: string) {
+  async function completeSet(id: string) {
     const exercise = workout?.exercises[currentExercise - 1]
     const set = exercise?.sets.find(set => set.id === id)
 
@@ -166,6 +173,12 @@ export default function Workout() {
       if (currentExercise !== Number(workout.exercises.length)) {
         setCurrentExercise(prev => prev + 1)
       }
+    }
+
+    try {
+      await update_session(workout)
+    } catch (err) {
+      console.log(err)
     }
   }
 
@@ -204,21 +217,14 @@ export default function Workout() {
   const progress = exercisesCount > 0 ? Math.round(completedExercises / exercisesCount * 100) : 0
 
   async function endWorkout() {
-    const token = localStorage.getItem("access-token")
+    if (!workout) return
     try {
-      const res = await fetch(`${API_URL}/session/${workout?.id}`, {
-        method: "PATCH",
-        headers: {"Content-Type": "application/json", "Authorization": `Bearer ${token}`},
-        body: JSON.stringify({
-          exercises: workout?.exercises,
-          finished: true
-        })
-      })
-      if (!res.ok) {
-        throw new Error("")
-      }
-      setFinished(true)
-    } catch (e) {}
+      update_session(workout, true)
+    } catch (err) {
+      console.log(err)
+      return
+    }
+    setFinished(true)
   }
 
   return (

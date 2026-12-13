@@ -428,6 +428,7 @@ async def find_workout(schema_id: str, token: str = Depends(auth_scheme)):
     
     WHERE w.schema_id = %s AND w.user_id = %s AND w.status = 'in_progress'""", (schema_id, user_id)
   )
+  print(session)
 
   workout = await get_workout_data(schema_id, user_id)
 
@@ -508,8 +509,8 @@ async def new_session(schema_id: str = Query(...), name: str = Query(...), token
       se["set_number"] = set_number
       se["reps"] = reps
       se["completed"] = completed
-      se["weight"] = weight
-      se["set_id"] = set_id.get("id")
+      se["id"] = set_id["id"]
+      se["weight_kg"] = weight
 
       sets.append(se)
     e["sets"] = sets
@@ -534,7 +535,7 @@ class SessionUpdate(BaseModel):
   finished: bool = False
 
 @app.patch("/session/{session_id}")
-async def finish_session(session_id: str, session: SessionUpdate, token: str = Depends(auth_scheme)):
+async def update_session(session_id: str, session: SessionUpdate, token: str = Depends(auth_scheme)):
   try:
     payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
   except jwt.ExpiredSignatureError:
@@ -544,6 +545,13 @@ async def finish_session(session_id: str, session: SessionUpdate, token: str = D
 
   user_id = payload.get('sub')
   conn = conn_pool.getconn()
+
+  db_u_id = await fetch_one(
+    "SELECT user_id FROM workouts WHERE id = %s", (session_id,)
+  )
+
+  if user_id != db_u_id.get("user_id"):
+    raise HTTPException(status_code=401, detail="Nieupoważniony")
 
   with conn.cursor(cursor_factory=RealDictCursor) as cur:
     try:

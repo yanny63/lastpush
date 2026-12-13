@@ -322,11 +322,12 @@
   transition: 0.3s;
 }
 .add-description {
-  border-radius: var(--radius-full);
+  border-radius: 8px;
   outline: 2px solid var(--border-default);
 }
 .add-description:hover {
   outline-color: var(--border-strong);
+  background-color: #00000015;
 }
 .save-description {
   background-color: var(--accent-blue);
@@ -386,7 +387,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
+} 
 .goal-type {
   width: calc(50% - 10px);
   padding: 12px;
@@ -486,13 +487,19 @@
   }
 
   .profile-top {
-    margin-top: 100px;
+    margin-top: 80px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 10px;
     padding: 40px;
     align-items: center;
   } 
+  .profile-manage {
+    padding-block: 6px;
+  }
+  .user-info {
+    padding-block: 6px;
+  }
 
   .profile-avatar {
     position: absolute;
@@ -513,7 +520,7 @@
   }
 
   .profile-center {
-    margin-top: 40px;
+    margin-top: 20px;
     flex-direction: column;
   }
 
@@ -531,8 +538,10 @@
 
   .profile-center-right {
     width: 100%;
+    gap: 10px;
   }
 }
+
 
 .profile-errors {
   position: absolute;

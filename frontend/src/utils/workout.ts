@@ -132,7 +132,22 @@ export async function find_active_session(workoutId: string) {
   } catch (e) {}
 }
 
-export async function evaluateBodyPart() {
+export async function update_session(workout: WorkoutSession, finished: boolean = false) {
+  const token = localStorage.getItem("access-token")
+  const res = await fetch(`${API_URL}/session/${workout?.id}`, {
+    method: "PATCH",
+    headers: {"Content-Type": "application/json", "Authorization": `Bearer ${token}`},
+    body: JSON.stringify({
+      exercises: workout?.exercises,
+      finished: finished
+    })
+  })
+  if (!res.ok) {
+    throw new Error("")
+  }
+}
+
+export async function evaluate_body_part() {
   return null
 }
 
@@ -164,4 +179,51 @@ export function getExerciseLabel(exercises: SessionExercise[]) {
   if (length === 1) return `1 ćwiczenie`
   if ([2, 3, 4].includes(length)) return `${length} ćwiczenia`
   return `${length} ćwiczeń`
+}
+
+export function save_workout_indexed(workout: WorkoutSession) {
+  const request = indexedDB.open("gym_app", 1)
+
+  request.onupgradeneeded = () => {
+    const db = request.result
+
+    if (!db.objectStoreNames.contains("workouts")) {
+      db.createObjectStore("workouts", { keyPath: "id" })
+    }
+  }
+  request.onsuccess = () => {
+    const db = request.result
+    const t = db.transaction("workouts", "readwrite")
+    const store = t.objectStore("workouts")
+    const r = store.put(workout)
+
+    r.onerror = () => {
+      console.error("Nie udało się automatycznie zapisać trenignu")
+    }
+
+    db.close()
+  } 
+  console.log("zapisano trening w indexedDB")
+} 
+
+export function load_workout_index(id: string): Promise<WorkoutSession | null>  {
+  console.log(id)
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("gym_app", 1)
+
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("workouts", { keyPath: "id" })
+    }
+
+    request.onsuccess = () => {
+      const db = request.result
+      const t = db.transaction("workouts", "readonly")
+      const w = t.objectStore("workouts").get(id)
+
+      w.onsuccess = () => resolve(w.result ?? null)
+      w.onerror = () => reject(w.error)
+
+      db.close()
+    }
+  })
 }

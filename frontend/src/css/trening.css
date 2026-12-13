@@ -297,6 +297,7 @@
   display: grid;
   width: 100%;
   color: var(--text-primary);
+  gap: 20px;
 }
 
 .t, .s-t, .w {

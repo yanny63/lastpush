@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react"
-import { type Workout, type Exercises, calculateDuration } from "../utils/workout"
+import { type Workout, type Exercises, calculateDuration, load_workout_index } from "../utils/workout"
 import { useNavigate, useParams } from "react-router-dom"
 import { IconBarbell, IconBulb, IconCalendar, IconChevronRight, IconClock, IconDots, IconFlame, IconIdBadge2, IconPlayerPlay } from "@tabler/icons-react"
 const API_URL = import.meta.env.VITE_BACKEND_ADDRESS
@@ -107,8 +107,20 @@ export default function WorkoutStart() {
       })
     }
 
+    
+
     const w = await find_active_session(workout.id) 
     if (w) {
+      try {
+        const wk = await load_workout_index(w.id)
+        if (wk) {
+          as(wk)
+          console.log('workout found in indexedDB')
+          return
+        }
+      } catch (err) {
+        console.error(err)
+      }
       as(w)
       return
     }
