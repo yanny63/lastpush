@@ -15,6 +15,7 @@ const WorkoutStart = lazy(() => import("./components/workoutStart"))
 const Workout = lazy(() => import("./components/workout"))
 import useUser from "./contexts/userContext"
 import { setUpProfile } from "./utils/utils"
+import { AuthGuard } from "./router/authGuard"
 
 export default function App() {
   const navVisibleRef = useRef<boolean>(true)
@@ -41,7 +42,7 @@ export default function App() {
 
   const { getUser } = useUser()
   useEffect(() => {
-    getUser()
+    getUser().catch(console.error)
   }, [getUser])
 
   const [ notifications, setNotifications ] = useState(0)
@@ -64,10 +65,18 @@ export default function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/login" element={<Login />} />
             <Route path="/profile/:id" element={<Profile />} />
-            <Route path="/trening" element={<Trening />} />
-            <Route path="/newWorkout" element={<NewWorkout />} />
-            <Route path="/workout/:id/start" element={<WorkoutStart />} />
-            <Route path="/workout/:id/session/:session" element={<Workout />} />
+            <Route element={<AuthGuard />}>
+              <Route path="/trening" element={<Trening />} />
+            </Route>
+            <Route element={<AuthGuard />}>
+              <Route path="/newWorkout" element={<NewWorkout />} />
+            </Route>
+            <Route element={<AuthGuard />}>
+              <Route path="/workout/:id/start" element={<WorkoutStart />} />
+            </Route>
+            <Route element={<AuthGuard />}>
+              <Route path="/workout/:id/session/:session" element={<Workout />} />
+            </Route>
           </Routes>
         </main>
         <RightBar notifications={notifications} setNotifications={setNotifications} />

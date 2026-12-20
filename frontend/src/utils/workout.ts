@@ -24,14 +24,13 @@ export const WORKOUT_TIPS: string[] = [
   "Po treningu odłóż sprzęt na miejsce i zostaw stanowisko gotowe dla kolejnej osoby."
 ]
 
-export type WorkoutSessionStatus = "in_progress" | "completed" | "abandoned";
+export type WorkoutSessionStatus = "in_progress" | "finished" | "planned";
 
 export interface WorkoutSession {
   id: string
   schema_id: string
-  workout_id: string
   workout_name: string
-  started_at: string
+  started_at: string | null
   completed_at?: string
   status: WorkoutSessionStatus
   weekday?: number 
@@ -74,7 +73,7 @@ export interface Workout {
 
 export interface Exercises {
   exercise_name: string,
-  position: string,
+  position: number,
   muscle_group: string,
   target_sets: number,
   rest_seconds: number,
@@ -88,7 +87,7 @@ export function get_most_common(exercises: SessionExercise[]) {
 
   for (const e of exercises) {
     const value = e.muscle_group
-    values.set(value, (values.get(e) || 0) + 1)
+    values.set(value, (values.get(value) || 0) + 1)
   }
 
   let most_commmon = null
@@ -104,47 +103,48 @@ export function get_most_common(exercises: SessionExercise[]) {
   return most_commmon
 }
 
-export async function create_session(schema_id: string, name: string) {
+async function sessionRequest(path: string, options: RequestInit = {}) {
   const token = localStorage.getItem("access-token")
-  if (!token) return null
-  const res = await fetch(`${API_URL}/session?schema_id=${schema_id}&name=${name}`, {
-    method: "POST",
-    headers: {"Authorization": `Bearer ${token}`}
+  if (!token) throw new Error("Zaloguj się ponownie")
+  const response = await fetch(`${API_URL}/session${path}`, {
+    ...options,
+    headers: { Authorization: `Bearer ${token}`, ...options.headers },
+    signal: AbortSignal.timeout(15000)
   })
-  if (!res.ok) {
-    const d : ApiError = await res.json()
-    throw new Error(d.detail)
+  if (!response.ok) {
+    const error: ApiError | null = await response.json().catch(() => null)
+    throw new Error(typeof error?.detail === "string" ? error.detail : "Błąd połączenia z bazą")
   }
-  return res.json()
+  return response
 }
 
-export async function find_active_session(workoutId: string) {
-  const token = localStorage.getItem("access-token")
-  try {
-    const res = await fetch(`${API_URL}/session/${workoutId}`, {
-      headers: {"Authorization": `Bearer ${token}`}
-    })
-    if (!res.ok) {
-      const data : ApiError = await res.json()
-      throw new Error(data.detail)
-    }
-    return res.json()
-  } catch (e) {}
+export async function getSession(schemaId: string, create = false): Promise<WorkoutSession | null> {
+  const response = create
+    ? await sessionRequest(`?schema_id=${encodeURIComponent(schemaId)}`, { method: "POST" })
+    : await sessionRequest(`/${encodeURIComponent(schemaId)}`)
+  const session: WorkoutSession | null = await response.json()
+  if (session === null && !create) return null
+  if (!session?.id || session.schema_id !== schemaId || session.status !== "in_progress" ||
+      !session.exercises?.length || session.exercises.some(e => !e.sets?.length)) {
+    throw new Error("Nieprawidłowe dane treningu")
+  }
+  return session
 }
 
-export async function update_session(workout: WorkoutSession, finished: boolean = false) {
-  const token = localStorage.getItem("access-token")
-  const res = await fetch(`${API_URL}/session/${workout?.id}`, {
+// Edits replace only the changed set object. Unchanged sets share the server snapshot.
+function changedExercises(workout: WorkoutSession, baseline: WorkoutSession | null) {
+  const saved = new Set(baseline?.exercises.flatMap(e => e.sets))
+  return workout.exercises.map(e => ({
+    id: e.id, sets: e.sets.filter(set => !saved.has(set))
+  })).filter(e => e.sets.length)
+}
+
+export async function update_session(workout: WorkoutSession, finished: boolean, baseline: WorkoutSession | null) {
+  await sessionRequest(`/${workout.id}`, {
     method: "PATCH",
-    headers: {"Content-Type": "application/json", "Authorization": `Bearer ${token}`},
-    body: JSON.stringify({
-      exercises: workout?.exercises,
-      finished: finished
-    })
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ exercises: changedExercises(workout, baseline), finished })
   })
-  if (!res.ok) {
-    throw new Error("")
-  }
 }
 
 export async function evaluate_body_part() {
@@ -181,49 +181,76 @@ export function getExerciseLabel(exercises: SessionExercise[]) {
   return `${length} ćwiczeń`
 }
 
-export function save_workout_indexed(workout: WorkoutSession) {
-  const request = indexedDB.open("gym_app", 1)
+let database: Promise<IDBDatabase> | undefined
 
-  request.onupgradeneeded = () => {
-    const db = request.result
-
-    if (!db.objectStoreNames.contains("workouts")) {
-      db.createObjectStore("workouts", { keyPath: "id" })
-    }
-  }
-  request.onsuccess = () => {
-    const db = request.result
-    const t = db.transaction("workouts", "readwrite")
-    const store = t.objectStore("workouts")
-    const r = store.put(workout)
-
-    r.onerror = () => {
-      console.error("Nie udało się automatycznie zapisać trenignu")
-    }
-
-    db.close()
-  } 
-  console.log("zapisano trening w indexedDB")
-} 
-
-export function load_workout_index(id: string): Promise<WorkoutSession | null>  {
-  console.log(id)
-  return new Promise((resolve, reject) => {
+function openDatabase() {
+  database ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open("gym_app", 1)
-
+    let blocked = false
     request.onupgradeneeded = () => {
       request.result.createObjectStore("workouts", { keyPath: "id" })
     }
-
+    request.onerror = () => reject(request.error)
+    request.onblocked = () => {
+      blocked = true
+      reject(new Error("Baza lokalna jest zablokowana"))
+    }
     request.onsuccess = () => {
       const db = request.result
-      const t = db.transaction("workouts", "readonly")
-      const w = t.objectStore("workouts").get(id)
-
-      w.onsuccess = () => resolve(w.result ?? null)
-      w.onerror = () => reject(w.error)
-
-      db.close()
+      if (blocked) return db.close()
+      db.onversionchange = db.onclose = () => {
+        database = undefined
+        db.close()
+      }
+      resolve(db)
     }
+  }).catch(error => {
+    database = undefined
+    throw error
   })
+  return database
+}
+
+async function transaction<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) {
+  const db = await openDatabase()
+  return new Promise<T>((resolve, reject) => {
+    const tx = db.transaction("workouts", mode)
+    tx.onabort = () => reject(tx.error)
+    const request = run(tx.objectStore("workouts"))
+    tx.oncomplete = () => resolve(request.result)
+  })
+}
+
+type CachedSession = WorkoutSession & { pending?: string[] }
+
+export function saveLocal(session: WorkoutSession, baseline: WorkoutSession | null) {
+  const pending = changedExercises(session, baseline).flatMap(e => e.sets.map(set => set.id))
+  return transaction("readwrite", store => store.put({ ...session, pending }))
+}
+
+export function removeLocal(id: string) {
+  return transaction("readwrite", store => store.delete(id))
+}
+
+// Only restore drafts after the API confirms ownership and the active session ID.
+// Older records have no pending flag and may lack schema_id.
+export async function restoreDraft(session: WorkoutSession) {
+  const local = await transaction<CachedSession | undefined>("readonly", store => store.get(session.id))
+  if (!local || local.pending?.length === 0 || (local.schema_id && local.schema_id !== session.schema_id)
+      || (local.status && local.status !== "in_progress")) return session
+
+  const pending = local.pending && new Set(local.pending)
+  const sets = new Map(local.exercises.flatMap(e => e.sets.map(set => [set.id, set] as const)))
+  let changed = false
+  const exercises = session.exercises.map(e => ({
+    ...e,
+    sets: e.sets.map(set => {
+      const draft = sets.get(set.id)
+      if (!draft || (pending && !pending.has(set.id)) || set.completed || (draft.completed === set.completed &&
+          draft.reps === set.reps && draft.weight_kg === set.weight_kg)) return set
+      changed = true
+      return { ...set, reps: draft.reps, weight_kg: draft.weight_kg, completed: draft.completed }
+    })
+  }))
+  return changed ? { ...session, exercises } : session
 }

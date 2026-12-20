@@ -411,111 +411,84 @@ async def w(workout_id: str, token: str = Depends(auth_scheme)):
   
   return workout
 
-@app.get("/session/{schema_id}")
-async def find_workout(schema_id: str, token: str = Depends(auth_scheme)):
+def session_user(token: str = Depends(auth_scheme)):
   try:
-    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-  except jwt.ExpiredSignatureError:
-    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
-  except jwt.InvalidTokenError:
-    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
+    return jwt.decode(token, SECRET_KEY, algorithms=["HS256"])["sub"]
+  except (jwt.InvalidTokenError, KeyError):
+    raise HTTPException(status_code=401, detail="Nieprawidłowy lub wygasły token", headers={"WWW-Authenticate": "Bearer"})
 
-  user_id = payload.get("sub")
 
-  session = await fetch_one(
-    """SELECT w.id, w.name AS workout_name, w.started_at, w.status
-    FROM workouts AS w 
-    
-    WHERE w.schema_id = %s AND w.user_id = %s AND w.status = 'in_progress'""", (schema_id, user_id)
-  )
-  print(session)
+def load_session(schema_id, user_id, create=False):
+  conn = conn_pool.getconn()
+  try:
+    with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+      # Serialize starts for this plan so concurrent clicks resume the same session.
+      cur.execute(
+        """SELECT id, name FROM workout_schemas WHERE id = %s AND user_id = %s"""
+        + (" FOR UPDATE" if create else ""), (schema_id, user_id)
+      )
+      plan = cur.fetchone()
+      if not plan:
+        raise HTTPException(404, "Nie znaleziono szablonu treningu")
 
-  workout = await get_workout_data(schema_id, user_id)
+      cur.execute(
+        """SELECT id, schema_id, name AS workout_name, started_at, status
+           FROM workouts WHERE schema_id = %s AND user_id = %s AND status = 'in_progress'
+           ORDER BY started_at DESC NULLS LAST, id LIMIT 1""", (schema_id, user_id)
+      )
+      session = cur.fetchone()
+      if not session:
+        if not create:
+          return None
+        cur.execute(
+          """INSERT INTO workouts (user_id, schema_id, name, status, started_at)
+             VALUES (%s, %s, %s, 'in_progress', now())
+             RETURNING id, schema_id, name AS workout_name, started_at, status""",
+          (user_id, schema_id, plan["name"])
+        )
+        session = cur.fetchone()
+        cur.execute(
+          """WITH inserted AS (
+               INSERT INTO workout_exercises
+                 (workout_id, exercise_id, position, target_sets, target_reps_min, target_reps_max, rest_seconds)
+               SELECT %s, exercise_id, position, target_sets, target_reps_min, target_reps_max, rest_seconds
+               FROM workout_schema_exercises WHERE schema_id = %s
+               RETURNING id, target_sets, target_reps_min
+             )
+             INSERT INTO workout_sets (workout_exercise_id, set_number, reps)
+             SELECT id, n, COALESCE(target_reps_min, 8)
+             FROM inserted CROSS JOIN LATERAL generate_series(1, target_sets) AS n""",
+          (session["id"], schema_id)
+        )
 
-  if not workout:
-    raise HTTPException(status_code=404, detail="Nie znaleziono szablonu treningu")
+      cur.execute("SELECT min(weekday) AS weekday FROM workout_schedule_days WHERE schema_id = %s", (schema_id,))
+      session["weekday"] = cur.fetchone()["weekday"]
+      cur.execute(
+        """SELECT e.id, ex.name AS exercise_name, ex.muscle_group, e.position, e.notes,
+                  e.rest_seconds, e.target_reps_min, e.target_reps_max, e.target_sets, ex.image_url,
+                  COALESCE(json_agg(s ORDER BY s.set_number) FILTER (WHERE s.id IS NOT NULL), '[]') AS sets
+           FROM workout_exercises e
+           JOIN exercises ex ON ex.id = e.exercise_id
+           LEFT JOIN workout_sets s ON s.workout_exercise_id = e.id
+           WHERE e.workout_id = %s GROUP BY e.id, ex.id ORDER BY e.position""", (session["id"],)
+      )
+      session["exercises"] = cur.fetchall()
+      if not session["exercises"] or any(not e["sets"] for e in session["exercises"]):
+        raise HTTPException(409, "Trening nie zawiera kompletu ćwiczeń i serii")
+      return session
+  finally:
+    conn_pool.putconn(conn)
 
-  exercises = await fetch_all(
-    """SELECT e.id, ex.name AS exercise_name, ex.muscle_group, e.position, e.notes, e.rest_seconds, e.target_reps_min, e.target_reps_max, e.target_sets, ex.image_url
-    FROM workout_exercises AS e
-    LEFT JOIN exercises AS ex ON ex.id = e.exercise_id 
-    WHERE workout_id = %s""", (session["id"],)
-  )
 
-  for e in exercises:
-    sets = await fetch_all(
-      """SELECT * FROM workout_sets WHERE workout_exercise_id = %s""", (e["id"],)
-    )
-    e["sets"] = sets
- 
-  session["exercises"] = exercises
-  session["weekday"] = workout["weekday"]
-  session["schema_id"] = workout["id"]
+@app.get("/session/{schema_id}")
+def find_workout(schema_id: UUID, user_id: str = Depends(session_user)):
+  return load_session(str(schema_id), user_id)
 
-  return session
 
 @app.post("/session")
-async def new_session(schema_id: str = Query(...), name: str = Query(...), token: str = Depends(auth_scheme)):
-  try:
-    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-  except jwt.ExpiredSignatureError:
-    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
-  except jwt.InvalidTokenError:
-    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
+def new_session(schema_id: UUID, user_id: str = Depends(session_user)):
+  return load_session(str(schema_id), user_id, create=True)
 
-  user_id = payload.get("sub")
-
-  session = await execute_get_one(
-    """INSERT INTO workouts (user_id, schema_id, name, status) VALUES (%s, %s, %s, 'in_progress') RETURNING id""", (user_id, schema_id, name)
-  )
-
-  workout = await get_workout_data(schema_id, user_id)
-  
-  if not workout:
-    raise HTTPException(status_code=404, detail="Nie znaleziono szablonu treningu")
-
-  exercises = [] 
-  for e in workout["exercises"]:
-    ex = {}
-    ex["workout_id"] = session["id"]
-    ex["exercise_id"] = e["id"]
-    ex["position"] = e["position"]
-    ex["target_sets"] = e["target_sets"]
-    ex["target_reps_min"] = e["target_reps_min"]
-    ex["target_reps_max"] = e["target_reps_max"]
-    ex["rest_seconds"] = e["rest_seconds"]
-
-    e_ = await execute_get_one(
-      """INSERT INTO workout_exercises (workout_id, exercise_id, position, target_sets, target_reps_min, target_reps_max, rest_seconds) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""", 
-      (ex["workout_id"], ex["exercise_id"], ex["position"], ex["target_sets"], ex["target_reps_min"], ex["target_reps_max"], ex["rest_seconds"])
-    )
-    ex["id"] = e_.get("id")
-    exercises.append(ex)
-
-  session["exercises"] = exercises
-  session["weekday"] = workout["weekday"]
-
-  for e in session["exercises"]:
-    sets = []
-    for s in range(e.get("target_sets", 0)):
-      se = {}
-      set_number = s + 1
-      reps = e.get("target_reps_min", 8)
-      completed = False
-      weight = 0
-      set_id = await execute_get_one(
-        """INSERT INTO workout_sets (workout_exercise_id, set_number, reps) VALUES (%s, %s, %s) RETURNING id""", (e["id"], set_number, reps)
-      )
-      se["set_number"] = set_number
-      se["reps"] = reps
-      se["completed"] = completed
-      se["id"] = set_id["id"]
-      se["weight_kg"] = weight
-
-      sets.append(se)
-    e["sets"] = sets
-
-  return session
 
 class SessionSet(BaseModel):
   id: UUID
@@ -535,42 +508,35 @@ class SessionUpdate(BaseModel):
   finished: bool = False
 
 @app.patch("/session/{session_id}")
-async def update_session(session_id: str, session: SessionUpdate, token: str = Depends(auth_scheme)):
-  try:
-    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-  except jwt.ExpiredSignatureError:
-    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
-  except jwt.InvalidTokenError:
-    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
-
-  user_id = payload.get('sub')
+def update_session(session_id: UUID, session: SessionUpdate, user_id: str = Depends(session_user)):
   conn = conn_pool.getconn()
-
-  db_u_id = await fetch_one(
-    "SELECT user_id FROM workouts WHERE id = %s", (session_id,)
-  )
-
-  if user_id != db_u_id.get("user_id"):
-    raise HTTPException(status_code=401, detail="Nieupoważniony")
-
-  with conn.cursor(cursor_factory=RealDictCursor) as cur:
-    try:
+  try:
+    with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+      cur.execute(
+        """SELECT id FROM workouts WHERE id = %s AND user_id = %s AND status = 'in_progress' FOR UPDATE""",
+        (str(session_id), user_id)
+      )
+      if not cur.fetchone():
+        raise HTTPException(404, "Nie znaleziono aktywnej sesji")
+      for exercise in session.exercises:
+        for item in exercise.sets:
+          cur.execute(
+            """UPDATE workout_sets s SET weight_kg = %s, reps = %s, rest_seconds = %s,
+                 completed = %s, completed_at = %s
+               FROM workout_exercises e WHERE s.id = %s AND s.workout_exercise_id = e.id
+                 AND e.id = %s AND e.workout_id = %s""",
+            (item.weight_kg, item.reps, item.rest_seconds, item.completed, item.completed_at,
+             str(item.id), str(exercise.id), str(session_id))
+          )
+          if not cur.rowcount:
+            raise HTTPException(409, "Seria nie należy do tej sesji")
       if session.finished:
         cur.execute(
-          """UPDATE workouts SET status = %s, ended_at = now() WHERE id = %s""", ('finished', session_id)
+          "UPDATE workouts SET status = 'finished', ended_at = now() WHERE id = %s", (str(session_id),)
         )
-      for exercise in session.exercises:
-        for set in exercise.sets:
-          cur.execute(
-            """UPDATE workout_sets SET weight_kg = %s, reps = %s, rest_seconds = %s, completed = %s, completed_at = %s WHERE id = %s""", 
-            (set.weight_kg, set.reps, set.rest_seconds, set.completed, set.completed_at, str(set.id))
-          )
-      conn.commit()
-    except:
-      conn.rollback()
-      raise
-    finally:
-      conn_pool.putconn(conn)
+  finally:
+    conn_pool.putconn(conn)
+
 
 @app.get("/api/workouts/count")
 async def get_monthly_workout_count(year: str = Query(...), month: str = Query(...), token: str = Depends(auth_scheme)):

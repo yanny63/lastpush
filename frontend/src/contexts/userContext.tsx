@@ -12,6 +12,7 @@ export interface UserData {
 }
 
 interface User {
+  checkingUser: boolean
   user: UserData | null
   setUser: (user: UserData | null) => void
   getUser: () => Promise<UserData | null>
@@ -21,6 +22,7 @@ interface User {
 const UserContext = createContext<User | null>(null)
 
 export function UserProvider({ children }: {children: ReactNode}) {
+  const [checkingUser, setCheckingUser] = useState(true)
   const [ user, setUser ] = useState<UserData | null>(null)
 
   const logout = useCallback(() => {
@@ -30,27 +32,26 @@ export function UserProvider({ children }: {children: ReactNode}) {
 
   const getUser = useCallback(async () => {
     const token = localStorage.getItem("access-token")
-    
-    if (!token) {
-      setUser(null)
-      return null
+    try {
+      if (!token) {
+        setUser(null)
+        return null
+      }
+      const res = await fetch(`${API_URL}/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (!res.ok) throw new Error("Nie można pobrać profilu użytkownika")
+      const data: UserData = await res.json()
+      if (token !== localStorage.getItem("access-token")) return null
+      setUser(data)
+      return data
+    } finally {
+      setCheckingUser(false)
     }
-
-    const res = await fetch(`${API_URL}/me`,{
-      headers: {"Authorization": `Bearer ${token}`}
-    })
-
-    if (!res.ok) {
-      throw new Error("Nie można było pobrać danych użytkownika: Ja")
-    }
-
-    const data : UserData = await res.json()
-    setUser(data)
-    return data 
-  }, [logout])
+  }, [])
 
   return (
-    <UserContext.Provider value={{ user, setUser, getUser, logout }}>
+    <UserContext.Provider value={{ checkingUser, user, setUser, getUser, logout }}>
       { children }
     </UserContext.Provider>
   )

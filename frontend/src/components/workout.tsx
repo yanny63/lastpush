@@ -1,42 +1,86 @@
 import { useEffect, useRef, useState } from "react"
-import { Link, useLocation, useSearchParams } from "react-router-dom"
-import { calculateDuration, type Workout, get_most_common, equipment_photos, getExerciseLabel , type WorkoutSession, type ExerciseSet, save_workout_indexed, update_session } from "../utils/workout"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { calculateDuration, get_most_common, equipment_photos, getExerciseLabel, type WorkoutSession, type ExerciseSet, getSession, restoreDraft, saveLocal, removeLocal, update_session } from "../utils/workout"
 import { ReturnTo, WorkoutLogo } from "./shared"
 import "../css/workout.css"
 import { IconArrowNarrowLeft, IconBarbell, IconBulb, IconCalendar, IconCheck, IconChevronRight, IconClock, IconFlag, IconHelpCircle, IconHome, IconLogs, IconMaximize, IconPlayerPause, IconPlayerPlay, IconStack2, IconTarget, IconTargetArrow, IconX } from "@tabler/icons-react"
 import { parseDay } from "../utils/utils"
-import { useNavigate } from "react-router-dom"
 import { AnimatePresence, motion } from "framer-motion"
 import * as Dialog from '@radix-ui/react-dialog'
-const API_URL = import.meta.env.VITE_BACKEND_ADDRESS
+
 
 export default function Workout() {
+  const { id, session } = useParams()
+  if (!id || !session) return null
+  return <Session key={`${id}/${session}`} schemaId={id} sessionId={session} />
+}
+
+function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string }) {
   const navigate = useNavigate()
-
-  const { state } = useLocation()
-  const [params] = useSearchParams()
-
+  const [params, setParams] = useSearchParams()
+  const [loadError, setLoadError] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [localError, setLocalError] = useState(false)
+  const [syncError, setSyncError] = useState(false)
+  const [finishError, setFinishError] = useState(false)
+  const [ending, setEnding] = useState(false)
+  const queue = useRef(Promise.resolve())
+  const synced = useRef<WorkoutSession | null>(null)
+  const latest = useRef<WorkoutSession | null>(null)
   const [ workout, setWorkout ] = useState<WorkoutSession | null>(null)
-  const [ mostCommon, setMostCommon ] = useState<string | null>(null)
   const [ sessionState, setSessionState ] = useState<boolean>(true)
   const [ seconds, setSeconds ] = useState(0)
 	const [ tab, setTab ] = useState(0)
-  const [ setsCount, setSetsCount ] = useState(0)
   const [ restEndsAt, setRestEndsAt ] = useState<number | null>(null)
-  const [ ascretain, setAscertain ] = useState(false)
+  const [ confirmFinish, setConfirmFinish ] = useState(false)
   const [ finished, setFinished ] = useState(false)
-  const [ workoutDuration, setWorkoutDuration ] = useState(0)
   const startTime = useRef<number | null>(null)
   const elapsedTime = useRef(0)
   const sectionRef = useRef<HTMLElement | null>(null)
   const stepsRef = useRef<HTMLDivElement | null>(null)
 
-  const [ currentExercise, setCurrentExercise ] = useState(1)
+  const requested = Number(params.get("position"))
+  const currentExercise = Math.max(1, (workout?.exercises.findIndex(e => e.position === requested) ?? -1) + 1)
+  function setCurrentExercise(position: number) {
+    const target = workout?.exercises[position - 1]
+    if (target) setParams({ position: String(target.position) }, { replace: true })
+  }
+
+  function sync(snapshot: WorkoutSession, finish = false) {
+    const task = queue.current.then(async () => {
+      await update_session(snapshot, finish, synced.current)
+      synced.current = snapshot
+    })
+    queue.current = task.catch(() => {})
+    return task
+  }
+
+  function saveProgress(snapshot: WorkoutSession) {
+    sync(snapshot).then(() => {
+      if (latest.current !== snapshot) return
+      setSyncError(false)
+      saveLocal(snapshot, snapshot).catch(() => setLocalError(true))
+    }, () => setSyncError(true))
+  }
 
   useEffect(() => {
-    if (!workout) return
-    save_workout_indexed(workout)
-  }, [workout])
+    let cancelled = false
+    async function load() {
+      const session = await getSession(schemaId)
+      if (!session || session.id !== sessionId) throw new Error()
+      const restored = await restoreDraft(session).catch(() => {
+        if (!cancelled) setLocalError(true)
+        return session
+      })
+      if (cancelled) return
+      synced.current = session
+      latest.current = restored
+      setWorkout(restored)
+      if (restored !== session) saveProgress(restored)
+    }
+    load().catch(() => { if (!cancelled) setLoadError(true) })
+    return () => { cancelled = true }
+  }, [schemaId, sessionId, retry])
 
   useEffect(() => {
     if (!window.matchMedia("(max-width: 1024px)").matches) return
@@ -57,20 +101,9 @@ export default function Workout() {
     })
   }, [sectionRef])
 
+  const running = !!workout && sessionState && !finished
   useEffect(() => {
-    if (!state) {
-      return
-    }
-    setWorkout(state.workout)
-  }, [])
-
-  useEffect(() => {
-    if (!params.get("position")) return
-    setCurrentExercise(Number(params.get("position")))
-  }, [params])
-
-  useEffect(() => {
-    if (!sessionState) return
+    if (!running) return
 
     startTime.current = Date.now() - elapsedTime.current
     const interval = setInterval(() => {
@@ -80,47 +113,19 @@ export default function Workout() {
     }, 100)
 
     return () => clearInterval(interval)
-  }, [sessionState])
+  }, [running])
 
-  useEffect(() => {
-    if (!workout) return
-    const c = get_most_common(workout.exercises)
-    if (c === "full_body") {
-      setMostCommon("Całe ciało")
-      return
-    } else if (c === "abdominals") {
-      setMostCommon("Brzuch")
-      return
-    }
-    const legs = ['abductors', 'calves', 'glutes', 'hamstrings', 'quadriceps'] 
-    if (legs.includes(c)) {
-      setMostCommon("Nogi")
-    } else {
-      setMostCommon("Górna partia ciała")
-    }
-  }, [workout])
-
-  useEffect(() => {
-    if (!workout) return
-    let s = 0
-    workout.exercises.forEach((e) => {
-      s += e.target_sets
-    }) 
-    setSetsCount(s)
-  }, [workout])
-
-  useEffect(() => {
-    if (!finished) return
-    setWorkoutDuration(seconds)
-  }, [finished])
-
-  // const hours = Math.floor(seconds / 3600)
+  const group = workout && get_most_common(workout.exercises)
+  const mostCommon = group === "full_body" ? "Całe ciało"
+    : group === "abdominals" ? "Brzuch"
+    : ["abductors", "calves", "glutes", "hamstrings", "quadriceps"].includes(group) ? "Nogi"
+    : "Górna partia ciała"
+  const setsCount = workout?.exercises.reduce((total, e) => total + e.sets.length, 0) ?? 0
   const minutes = Math.floor(seconds / 60)
-  const sec = Math.floor(seconds % 60)
-
-  const h = Math.floor(workoutDuration / 3600)
-  const m = Math.floor(workoutDuration / 60)
-  const s = Math.floor(workoutDuration % 60)
+  const sec = seconds % 60
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  const s = sec
 
   async function animateExit() {
     sectionRef.current?.classList.add("session-exit")
@@ -134,51 +139,40 @@ export default function Workout() {
   function handleNext_Previous(next: boolean) {
     if (next) {
       if (currentExercise !== Number(workout?.exercises.length)) {
-        setCurrentExercise(prev => prev + 1)
+        setCurrentExercise(currentExercise + 1)
       }
     } else {
       if (currentExercise - 1 !== 0) {
-        setCurrentExercise(prev => prev - 1)
+        setCurrentExercise(currentExercise - 1)
       }
     }
   }
 
-  function setSet(id: string, field: keyof ExerciseSet, value: ExerciseSet[keyof ExerciseSet]) {
-    setWorkout(prev => {
-      if (!prev) return prev
-      return {
-        ...prev,
-        exercises: prev.exercises.map((exercise, index) => (
-          index === currentExercise - 1 ? {
-            ...exercise,
-            sets: exercise.sets.map((set) => (
-              set.id === id ? {...set, [field]: value} : set
-            ))
-          } : exercise
-        ))
-      }
-    }) 
+  function setSet<K extends keyof ExerciseSet>(id: string, field: K, value: ExerciseSet[K]) {
+    if (!workout || ending) return
+    const next = {
+      ...workout,
+      exercises: workout.exercises.map((exercise, index) => (
+        index === currentExercise - 1 ? {
+          ...exercise,
+          sets: exercise.sets.map(set => set.id === id ? { ...set, [field]: value } : set)
+        } : exercise
+      ))
+    }
+    latest.current = next
+    setWorkout(next)
+    saveLocal(next, synced.current).catch(() => setLocalError(true))
+    if (field === "completed") saveProgress(next)
   }
 
-  async function completeSet(id: string) {
+  function completeSet(id: string) {
     const exercise = workout?.exercises[currentExercise - 1]
     const set = exercise?.sets.find(set => set.id === id)
-
-    if (!set || !exercise || set.completed) return
+    if (!workout || !set || !exercise || set.completed || ending) return
     setSet(id, "completed", true)
-    const duration = set.rest_seconds ?? exercise.rest_seconds ?? 90
-    setRestEndsAt(seconds + duration)
-
-    if (workout.exercises[currentExercise  - 1].sets.every(set => set.completed || set.id === id)) {
-      if (currentExercise !== Number(workout.exercises.length)) {
-        setCurrentExercise(prev => prev + 1)
-      }
-    }
-
-    try {
-      await update_session(workout)
-    } catch (err) {
-      console.log(err)
+    setRestEndsAt(seconds + (set.rest_seconds ?? exercise.rest_seconds ?? 90))
+    if (exercise.sets.every(set => set.completed || set.id === id) && currentExercise < workout.exercises.length) {
+      setCurrentExercise(currentExercise + 1)
     }
   }
 
@@ -217,18 +211,34 @@ export default function Workout() {
   const progress = exercisesCount > 0 ? Math.round(completedExercises / exercisesCount * 100) : 0
 
   async function endWorkout() {
-    if (!workout) return
+    if (!workout || ending) return
+    setFinishError(false)
+    setEnding(true)
     try {
-      update_session(workout, true)
-    } catch (err) {
-      console.log(err)
-      return
+      await sync(workout, true)
+      latest.current = null
+      await removeLocal(workout.id).catch(() => setLocalError(true))
+      setFinished(true)
+      setConfirmFinish(false)
+    } catch {
+      setFinishError(true)
+    } finally {
+      setEnding(false)
     }
-    setFinished(true)
   }
 
   return (
     <section className="session-section container" ref={sectionRef}>
+      {loadError ? <div role="alert">
+        Nie udało się wczytać sesji. Sprawdź połączenie lub wybierz aktywny trening.
+        <button onClick={() => { setLoadError(false); setRetry(n => n + 1) }}>Ponów</button>
+        <Link to={`/workout/${schemaId}/start`}>Wróć do planu</Link>
+      </div> : !workout && <p role="status">Wczytywanie sesji…</p>}
+      {localError && <p role="alert">Problem z pamięcią lokalną. Kopia treningu może być nieaktualna.</p>}
+      {syncError && workout && !finished && <div role="alert">
+        Nie udało się zapisać zmian na serwerze.
+        <button onClick={() => saveProgress(workout)}>Ponów zapis</button>
+      </div>}
       { finished ? 
       <>
       <div className="workout-finished-container">
@@ -322,8 +332,8 @@ export default function Workout() {
             <span>{ "Ćwiczenie " + currentExercise + " z " + workout.exercises.length }</span>
           </div>
           <div className="exercise-steps" ref={stepsRef}>
-            { workout.exercises.map((e) => (
-              <button key={e.position} aria-label={`Ćwiczenie ${e.position}: ${e.exercise_name}`} aria-current={currentExercise === Number(e.position) ? "step" : undefined} className={ currentExercise === Number(e.position) ? "exercise-step selected" : "exercise-step"} onClick={() => {setCurrentExercise(Number(e.position))}}>
+            { workout.exercises.map((e, index) => (
+              <button key={e.position} aria-label={`Ćwiczenie ${e.position}: ${e.exercise_name}`} aria-current={currentExercise === index + 1 ? "step" : undefined} className={ currentExercise === index + 1 ? "exercise-step selected" : "exercise-step"} onClick={() => {setCurrentExercise(index + 1)}}>
                 <div className="step-number">{ e.position }</div>
                 <p className="step-name">{ e.exercise_name }</p>
               </button>
@@ -507,15 +517,15 @@ export default function Workout() {
 							<small>{ getExerciseLabel(workout!.exercises) }</small>
             </div>
             <div className="plan-list">
-							{ workout?.exercises.map((exercise) => (
-								<button key={exercise.position} className={currentExercise === Number(exercise.position) ? "plan-item plan-active" : "plan-item"} onClick={() => {setCurrentExercise(Number(exercise.position))}}>
+							{ workout?.exercises.map((exercise, index) => (
+								<button key={exercise.position} className={currentExercise === index + 1 ? "plan-item plan-active" : "plan-item"} onClick={() => {setCurrentExercise(index + 1)}}>
 									<span className="plan-position">{ exercise.position }</span>
 									<img src={ exercise.image_url } alt="" />
 									<span className="plan-item-text">
 										<strong>{ exercise.exercise_name }</strong>
 										<span>{ exercise.target_sets } serie · { exercise.target_reps_min }-{ exercise.target_reps_max } powt.</span>
 									</span>
-									{ currentExercise === Number(exercise.position) ? <span className="active-dot"></span> : <IconChevronRight className="plan-chevron" stroke={2} />}
+									{ currentExercise === index + 1 ? <span className="active-dot"></span> : <IconChevronRight className="plan-chevron" stroke={2} />}
 								</button>
 							))}
             </div>
@@ -526,7 +536,7 @@ export default function Workout() {
 						</div>
           </section>
 
-          <button className="finish-workout" onClick={() => {setAscertain(true)}}>
+          <button className="finish-workout" onClick={() => {setFinishError(false); setConfirmFinish(true)}}>
             <IconFlag stroke={2} width={22} height={22} />
             <span>Zakończ trening</span>
           </button>
@@ -537,9 +547,9 @@ export default function Workout() {
       <></>}
       </>
       }
-      <Dialog.Root open={ascretain}>
+      <Dialog.Root open={confirmFinish}>
         <AnimatePresence>
-          { ascretain && 
+          { confirmFinish && 
             <Dialog.Portal forceMount>
               <Dialog.Overlay asChild forceMount>
                 <motion.div className="d-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}></motion.div>
@@ -549,7 +559,7 @@ export default function Workout() {
                   <motion.div initial={{ transform: "scale(0.95)", opacity: 0 }} 
                   animate={{ transform: "scale(0.95)", opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
                     <header className="d-header">
-                      <Dialog.Close className="dialog-close" onClick={() => {setAscertain(false)}}>
+                      <Dialog.Close className="dialog-close" disabled={ending} onClick={() => {setConfirmFinish(false)}}>
                         <IconX stroke={2} />
                       </Dialog.Close>
                       <div className="d-flag">
@@ -572,9 +582,10 @@ export default function Workout() {
                         <span>Ukończone serie</span>
                       </div>
                     </main>
+                    {finishError && <p role="alert">Nie udało się potwierdzić zakończenia treningu. Spróbuj ponownie.</p>}
                     <footer>
-                      <button className="e" onClick={endWorkout}>Zakończ trening</button>
-                      <button className="r" onClick={() => {setAscertain(false)}}>Wróć do treningu</button>
+                      <button className="e" disabled={ending} onClick={endWorkout}>{ending ? "Zapisywanie…" : "Zakończ trening"}</button>
+                      <button className="r" disabled={ending} onClick={() => {setConfirmFinish(false)}}>Wróć do treningu</button>
                     </footer>
                   </motion.div>
                 </Dialog.Content>

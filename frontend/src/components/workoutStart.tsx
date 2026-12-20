@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react"
-import { type Workout, type Exercises, calculateDuration, load_workout_index } from "../utils/workout"
+import { type Workout, calculateDuration, getSession, restoreDraft } from "../utils/workout"
 import { useNavigate, useParams } from "react-router-dom"
 import { IconBarbell, IconBulb, IconCalendar, IconChevronRight, IconClock, IconDots, IconFlame, IconIdBadge2, IconPlayerPlay } from "@tabler/icons-react"
 const API_URL = import.meta.env.VITE_BACKEND_ADDRESS
@@ -7,42 +7,51 @@ import "../css/workout-start.css"
 import { parseDay } from "../utils/utils"
 import { useGSAP } from "@gsap/react"
 import gsap from "gsap"
-import { create_session, find_active_session, WORKOUT_TIPS } from "../utils/workout"
-import { type WorkoutSession, type WorkoutSessionStatus, type SessionExercise } from "../utils/workout"
+import { WORKOUT_TIPS } from "../utils/workout"
+import { type WorkoutSession } from "../utils/workout"
 import { ReturnTo, WorkoutLogo } from "./shared"
 
 export default function WorkoutStart() {
+  const { id } = useParams()
+  return id ? <Plan key={id} id={id} /> : null
+}
+
+function Plan({ id }: { id: string }) {
   const navigate = useNavigate()
 
   const [ workout, setWorkout ] = useState<Workout | null>(null)
-  const [ done, setDone ] = useState(0)
-  const [ workoutTip, setWorkoutTip ] = useState<string>("")
+  const [active, setActive] = useState<WorkoutSession | null>(null)
+  const [error, setError] = useState("")
+  const [starting, setStarting] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const done = active?.exercises.filter(e => e.sets.every(set => set.completed)).length ?? 0
+  const [workoutTip] = useState(() => WORKOUT_TIPS[Math.floor(Math.random() * WORKOUT_TIPS.length)])
 
   useEffect(() => {
-    const n = Math.floor(Math.random() * WORKOUT_TIPS.length)
-    setWorkoutTip(WORKOUT_TIPS[n])
-  }, [])
-
-  const params = useParams()
-
-  async function checkWorkout() {
-    const token = localStorage.getItem("access-token")
-    if (!token) return
-    try { 
-      const res = await fetch(`${API_URL}/workout/${params.id}`, {
-        headers: {"Authorization": `Bearer ${token}`, "Content-Type": "application/json"},
-      })
-      if (!res.ok) {
-        throw new Error("Nie udało się pobrać treningu")
+    let cancelled = false
+    async function load(schemaId: string) {
+      const session = await getSession(schemaId)
+      if (session) {
+        const restored = await restoreDraft(session).catch(() => session)
+        if (cancelled) return
+        setActive(restored)
+        setWorkout({ id: schemaId, name: session.workout_name, weekday: session.weekday, exercises: restored.exercises })
+        return
       }
-      const data : Workout = await res.json()
-      setWorkout(data)
-    } catch (e) {}
-  }
-
-  useEffect(() => {
-    checkWorkout()
-  }, [])
+      const res = await fetch(`${API_URL}/workout/${schemaId}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("access-token")}` },
+        signal: AbortSignal.timeout(15000)
+      })
+      if (!res.ok) throw new Error()
+      const data: Workout = await res.json()
+      if (!data.exercises?.length) throw new Error()
+      if (!cancelled) setWorkout(data)
+    }
+    load(id).catch(() => {
+      if (!cancelled) setError("Nie udało się wczytać treningu. Sprawdź połączenie lub plan treningowy.")
+    })
+    return () => { cancelled = true }
+  }, [id, retry])
 
   const progressBarRef = useRef<HTMLSpanElement | null>(null)
 
@@ -89,45 +98,31 @@ export default function WorkoutStart() {
     })
   }, { dependencies: [workout] })
 
-  async function startExercise(position: string) {
-    if (!workout) return
-
-    function as(w: WorkoutSession) {
+  async function startExercise(position?: number) {
+    if (!workout || starting) return
+    setStarting(true)
+    setError("")
+    try {
+      const session = active ?? await getSession(workout.id, true)
+      if (!session) throw new Error()
+      const next = position ?? session.exercises.find(e => e.sets.some(set => !set.completed))?.position ?? 1
       gsap.to(".w-s-s", {
         x: -100,
         opacity: 0,
         pointerEvents: "none",
         duration: 0.2,
         ease: "bounce.in",
-        onComplete: () => navigate(`/workout/${workout!.id}/session/${w.id}?position=${position}`, {
-          state: {
-            workout: w
-          }
-        })
+        onComplete: () => navigate(`/workout/${workout.id}/session/${session.id}?position=${next}`)
       })
+    } catch {
+      setStarting(false)
+      setError("Nie udało się rozpocząć treningu. Spróbuj ponownie.")
     }
-
-    
-
-    const w = await find_active_session(workout.id) 
-    if (w) {
-      try {
-        const wk = await load_workout_index(w.id)
-        if (wk) {
-          as(wk)
-          console.log('workout found in indexedDB')
-          return
-        }
-      } catch (err) {
-        console.error(err)
-      }
-      as(w)
-      return
-    }
-    
-    const session = await create_session(workout.id, workout.name)
-    as(session)
   }
+
+  if (!workout) return error
+    ? <div role="alert">{error} <button onClick={() => { setError(""); setRetry(n => n + 1) }}>Ponów</button></div>
+    : <p role="status">Wczytywanie treningu…</p>
 
   return (
     <section className="w-s-s container">
@@ -158,9 +153,10 @@ export default function WorkoutStart() {
           <div className="w-d-bs">
             <p className="w-d"> { /* workout note/description */ } </p>
             <div className="w-bs">
-              <button className="b-s" onClick={() => {startExercise("1")}}>
+              {error && <p role="alert">{error}</p>}
+              <button className="b-s" disabled={starting} onClick={() => {startExercise()}}>
                 <IconPlayerPlay stroke={2} fill="#fff" color="#fff" />
-                Rozpocznij trening
+                {starting ? "Wczytywanie…" : active ? "Wznów trening" : "Rozpocznij trening"}
               </button>
               <button className="b-d">
                 <IconDots stroke={2} />
@@ -191,7 +187,7 @@ export default function WorkoutStart() {
                   <p>{ exercise.target_sets} serie · { exercise.target_reps_min }-{ exercise.target_reps_max} powtórzeń</p>
                 </div>
                 <div className="w-exercises-b-c" onClick={() => {startExercise(exercise.position)}}>
-                  <button className="w-exercises-b">
+                  <button disabled={starting} className="w-exercises-b">
                     <div className="w-exercises-b-svg">
                       <IconPlayerPlay stroke={2} className="no-fill" />
                       <IconPlayerPlay stroke={2} className="fill" />
@@ -212,7 +208,7 @@ export default function WorkoutStart() {
         <h3 className="ar-animatable">Postęp treningu</h3>
         <div className="w-progress-c ar-animatable">
             <div className="w-progress-l">
-              <h3>{done / (workout?.exercises.length ?? 1)}%</h3>
+              <h3>{Math.round(100 * done / workout.exercises.length)}%</h3>
               <svg width={128} height={128}>
                 <circle r={60} cy={64} cx={64} fill="none" stroke="var(--bg-tertiary)" strokeWidth={8}></circle>
               </svg>

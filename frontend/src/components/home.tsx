@@ -1,6 +1,8 @@
 import logApp from "../images/log-app.png";
 import React, { useState, useEffect, useRef } from "react";
 import { IconBarbell, IconChartBar, IconHistory } from "@tabler/icons-react";
+import useUser from "../contexts/userContext";
+import { useNavigate } from "react-router-dom";
 function FirstHomeSection({ ref }: {ref: React.RefObject<HTMLDivElement | null>}) {
   return (
     <section className="home-section" id="home">
@@ -24,17 +26,17 @@ function FirstHomeSection({ ref }: {ref: React.RefObject<HTMLDivElement | null>}
           </div>
         </div>
       </div>
-      <picture>
-        <img className="home-background" src={logApp} alt="Home Background" />
-      </picture>
     </section>
   )
 }
 
 function Plans({ ref }: {ref: React.RefObject<HTMLDivElement | null>}) {
+  const { user } = useUser()
+  const navigate = useNavigate()
+
   const plans = [
-    {type: 'Standard', price: '0zł', length: 'na zawsze', features: ["Tworzenie treningów", "Zapisywanie serii", "Podstawowa historia", "Podstawowe statystyki", "Część gotowych planów"], buttonText: 'Załóż darmowe konto'},
-    {type: 'Premium', price: '20zł', length: 'miesięcznie', features: ["Zaawansowane wykresy", "PR i analiza progresu", "Automatyczne sugerowanie ciężaru", "Dieta", "Nieograniczone plany", "Regeneracja", "Szczegółowe statystyki"], buttonText: 'Wypróbuj za darmo'}
+    {type: 'Standard', price: '0zł', length: 'na zawsze', features: ["Tworzenie treningów", "Zapisywanie serii", "Podstawowa historia", "Podstawowe statystyki", "Część gotowych planów"], buttonText: !user ? 'Załóż darmowe konto' : 'Już posiadasz', available: true},
+    {type: 'Premium', price: '20zł', length: 'miesięcznie', features: ["Zaawansowane wykresy", "PR i analiza progresu", "Automatyczne sugerowanie ciężaru", "Dieta", "Nieograniczone plany", "Regeneracja", "Szczegółowe statystyki"], buttonText: 'Obecnie niedostępny' /* 'Wypróbuj za darmo' */, available: false} 
   ]
 
   const [ currentlyDisplayedFirst, setCurrentlyDisplayedFirst ] = useState<boolean>(true)
@@ -139,7 +141,11 @@ function Plans({ ref }: {ref: React.RefObject<HTMLDivElement | null>}) {
                     <span className="plan-feature" key={feature}>{feature}</span>
                   ))}
                 </div>
-                <button className={ plan.type == "Premium" ? "plan-start premium" : "plan-start" }><span>{plan.buttonText}</span></button>
+                <button onClick={() => {
+                  if (!user && plan.type !== "Premium") {
+                    navigate("/login")
+                  }
+                }} className={ plan.type == "Premium" ? "plan-start premium" : !user ? "plan-start" : "plan-start plan-disabled" }><span>{plan.buttonText}</span></button>
               </div>
             ))}
           </div>
