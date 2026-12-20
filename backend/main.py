@@ -180,7 +180,12 @@ async def getMe(token = Depends(auth_scheme)):
   if not token:
     raise HTTPException(status_code=404)
 
-  payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+  try:
+    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+  except jwt.ExpiredSignatureError:
+    raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
+  except jwt.InvalidTokenError:
+    raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
 
   user = await fetch_one(
     "SELECT id, username, email, avatar, created_at, verified, role FROM users WHERE id = %s", (payload.get("sub"),)
