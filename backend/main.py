@@ -11,6 +11,7 @@ import dotenv
 import os
 from pydantic import EmailStr, BaseModel, ValidationError, Field
 from utils.passwords import Passwords
+from weekly_goal import WeeklyTarget, weekly_goal
 import jwt
 from datetime import datetime, timedelta, timezone
 import secrets
@@ -190,6 +191,9 @@ async def getMe(token = Depends(auth_scheme)):
   user = await fetch_one(
     "SELECT id, username, email, avatar, created_at, verified, role FROM users WHERE id = %s", (payload.get("sub"),)
   )
+  
+  if not user:
+    raise HTTPException(status_code=404, detail="Taki użytkownik nie istnieje")
 
   proper_date = user.get("created_at").isoformat()
   user["created_at"] = proper_date
@@ -370,8 +374,6 @@ async def workouts(token: str = Depends(auth_scheme)):
         WHERE user_id = %s ORDER BY d.weekday ASC LIMIT 1""", (user_id,)
       )
 
-    print(nextWorkout)
-
   return {
     "workout": workouts,
     "next_workout": nextWorkout
@@ -421,6 +423,16 @@ def session_user(token: str = Depends(auth_scheme)):
     return jwt.decode(token, SECRET_KEY, algorithms=["HS256"])["sub"]
   except (jwt.InvalidTokenError, KeyError):
     raise HTTPException(status_code=401, detail="Nieprawidłowy lub wygasły token", headers={"WWW-Authenticate": "Bearer"})
+
+
+@app.get("/api/workouts/weekly-goal")
+def read_weekly_goal(tz: str = "UTC", user_id: str = Depends(session_user)):
+  return weekly_goal(conn_pool, user_id, tz)
+
+
+@app.put("/api/workouts/weekly-goal")
+def set_weekly_goal(body: WeeklyTarget, tz: str = "UTC", user_id: str = Depends(session_user)):
+  return weekly_goal(conn_pool, user_id, tz, body.target)
 
 
 def load_session(schema_id, user_id, create=False):
