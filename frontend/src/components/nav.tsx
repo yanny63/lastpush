@@ -85,7 +85,7 @@ function Nav({ navVisibleRef, notifications }: {navVisibleRef: React.RefObject<b
       <div className="nav-notifications">
         <div className="noti-wrapper">
           <IconBell stroke={2} />
-          { notifications.notifications > 0 && <div className="notification-count"></div>}
+          { notifications.notifications.count > 0 && <div className="notification-count"></div>}
         </div>
       </div>
     )
@@ -93,7 +93,7 @@ function Nav({ navVisibleRef, notifications }: {navVisibleRef: React.RefObject<b
 
   function Profile() {
     return (
-      <div className="nav-profile" onClick={() => {setProfileOpen(true)}}>
+      <div className="nav-profile" onClick={() => {if (!!user) { setProfileOpen(true) }}}>
         <IconUser stroke={2} />
       </div>
     )
@@ -195,12 +195,12 @@ function Nav({ navVisibleRef, notifications }: {navVisibleRef: React.RefObject<b
               <div className="profile-shop nav-p">
                 <Link to={'/shop'} className="available-points white">
                   <IconShoppingCart className="shop-icon" stroke={2} />
-                  <span className="points">1204</span>
+                  <span className="points">0</span>
                   <span className="shop">Kupuj</span>
                 </Link>
                 <Link to={'/shop'} className="available-points white">
                   <IconMoneybag className="shop-icon" stroke={2} />
-                  <span className="available">4</span>
+                  <span className="available">0</span>
                   <span className="shop">Dostępne</span>
                 </Link>
               </div>
