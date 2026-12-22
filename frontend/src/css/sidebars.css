@@ -583,3 +583,34 @@
 .red:hover {
   background-color: var(--bg-red-op);
 }
+
+.notifications-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notification {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  font-size: 1rem;
+  background-color: #E8F4FF70;
+}
+
+.notification-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notification-link {
+  text-decoration: none;
+  color: var(--color-blue);
+}
+.notification-link:hover {
+  color: var(--accent-blue-dark)
+}

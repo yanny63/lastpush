@@ -15,7 +15,8 @@ const WorkoutStart = lazy(() => import("./components/workoutStart"))
 const Workout = lazy(() => import("./components/workout"))
 import useUser from "./contexts/userContext"
 import { setUpProfile } from "./utils/utils"
-import { AuthGuard } from "./router/authGuard"
+import { AuthGuard, GuestGuard } from "./router/authGuard"
+import type { NotificationsState } from "./utils/types"
 
 export default function App() {
   const navVisibleRef = useRef<boolean>(true)
@@ -45,12 +46,16 @@ export default function App() {
     getUser().catch(console.error)
   }, [getUser])
 
-  const [ notifications, setNotifications ] = useState(0)
+  const [ notifications, setNotifications ] = useState<NotificationsState>({ count: 0, notifications: new Map<string, string>()})
 
   useEffect(() => {
+    const ns = new Map<string, string>()
     let n = 0
-    if (setUpProfile()) n++
-    setNotifications(n)
+    if (setUpProfile()) {
+      n++
+      ns.set("set_up_profile", "Wygląda na to, że Twój profil nie jest jeszcze kompletny. ")
+    }
+    setNotifications({ count: n, notifications: ns })
   }, [])
 
   return (
@@ -62,8 +67,12 @@ export default function App() {
         <main className="main-content">
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/login" element={<Login />} />
+            <Route element={<GuestGuard />}>
+              <Route path="/register" element={<Register />} />
+            </Route>
+            <Route element={<GuestGuard />}>
+              <Route path="/login" element={<Login />} />
+            </Route>
             <Route path="/profile/:id" element={<Profile />} />
             <Route element={<AuthGuard />}>
               <Route path="/trening" element={<Trening />} />

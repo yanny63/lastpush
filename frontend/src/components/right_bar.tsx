@@ -95,12 +95,12 @@ function UserProfile() {
           <div className="profile-shop">
             <Link to={'/shop'} className="available-points">
               <IconShoppingCart className="shop-icon" stroke={2} />
-              <span className="points">1204</span>
+              <span className="points">0</span>
               <span className="shop">Kupuj</span>
             </Link>
             <Link to={'/shop'} className="available-points">
               <IconMoneybag className="shop-icon" stroke={2} />
-              <span className="available">4</span>
+              <span className="available">0</span>
               <span className="shop">Dostępne</span>
             </Link>
           </div>
@@ -117,14 +117,14 @@ function UserProfile() {
                 <span>{option.text}</span>
               </div>
             ))}
-            <div className="prefered-theme">
+            {/* <div className="prefered-theme">
               <IconMoon stroke={2} />
               <span className="theme-toggle-text">Tryb Ciemny</span>
               <button type="button" className={prefersDark ? "theme-toggle-container prefers-dark" : "theme-toggle-container"} aria-pressed={prefersDark} aria-label="Przełącz tryb ciemny"
               onClick={() => {setPrefersDark(prev => !prev)}}>
                 <span className={prefersDark ? "theme-toggle prefers-dark" : "theme-toggle"}></span>
               </button>
-            </div>
+            </div> */}
             <div className="account-option red" onClick={() => {_logout()}}>
               <IconLogout stroke={2} />
               <span>Wyloguj</span>
@@ -138,13 +138,15 @@ function UserProfile() {
 
 function Notifications({ notifications, setNotifications }: notificationsProps) {
   const [ open, setOpen ] = useState<boolean>(false)
+
+  const { user } = useUser()
   
   return (
     <>
       <div className="notifications" onClick={() => {setOpen(prev => !prev)}}>
         <div className="noti-wrapper">
           <IconBell stroke={2} />
-          { notifications > 0 && <div className="notification-count"></div>}
+          { notifications.count > 0 && <div className="notification-count"></div>}
         </div>
         <div className="hover-reveal-right">
           <span className="hover-reveal-text">Powiadomienia</span>
@@ -160,6 +162,25 @@ function Notifications({ notifications, setNotifications }: notificationsProps) 
             </div>
           </div>
           <div className="separator"></div>
+          <div className="notifications-map">
+            { [...notifications.notifications.entries()].map(([id, message]) => (
+              <div key={message} className="notification">
+                { id === "set_up_profile" && (
+                  <p className="notification-header">
+                    <IconUser width={16} height={16} stroke={2} />
+                    <strong>Uzupełnij swój profil</strong>
+                  </p>
+                )}
+                <p>{ message }</p>
+                { id === "set_up_profile" && (
+                  <Link to={`/profile/${user?.id}`} className="notification-link">
+                    Uzupełnij profil
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+          <p style={{ color: "var(--text-secondary)" }}>{ notifications.count } nieprzeczytane powiadomienia</p>
         </motion.div>}
       </AnimatePresence>
     </>

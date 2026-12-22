@@ -209,6 +209,12 @@ html, body {
   justify-content: center;
 }
 
+@media (max-width: 786px) {
+  .home-page {
+    align-items: center;
+  }
+}
+
 .container {
   min-height: 90dvh;
   width: 100%;
@@ -916,3 +922,12 @@ html, body {
   align-items: center;
   justify-content: center;
 }
+
+.login-error {
+  border-color: var(--color-red) !important;
+  box-shadow: 0 0 10px 2px #FF3B302B !important;
+}
+.login-error:focus {
+  outline-color: transparent !important;
+}
+

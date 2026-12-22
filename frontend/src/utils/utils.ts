@@ -7,7 +7,7 @@ type ApiError = {
 
 export async function login(identifier: string, password: string, getUser: () => Promise<UserData | null>) {
   if (localStorage.getItem('access-token')) return
-
+  
   const res = await fetch(`${API_URL}/login`, {
     method: "POST",
     headers: {"Content-Type": "application/json"},

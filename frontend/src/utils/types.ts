@@ -2,9 +2,16 @@ export interface Workout {
 
 }
 
-export type notificationsProps = {
-  notifications: number,
-  setNotifications: React.Dispatch<React.SetStateAction<number>>
+export type NotificationsState = {
+  count: number
+  notifications: Map<string, string>
 }
+
+export type notificationsProps = {
+  notifications: NotificationsState,
+  setNotifications: React.Dispatch<React.SetStateAction<NotificationsState>>
+}
+
+
 
 // add all interfaces and types here

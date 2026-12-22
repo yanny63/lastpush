@@ -1,3 +1,4 @@
+import WeeklyGoal from "./weeklyGoal"
 import { IconArrowNarrowRight, IconArrowUpRight, IconBarbell, IconCalendarPlus, IconChartBar, IconDots, IconHistory, IconPlus, IconTrophy } from "@tabler/icons-react"
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
@@ -19,7 +20,7 @@ interface TrainingI {
 }
 
 export default function Trening() {
-  function NoWorkouts() {
+  function renderEmpty() {
     return (
       <>
         <header className="trening-header">
@@ -46,6 +47,7 @@ export default function Trening() {
           </button>
         </main>
 
+        <WeeklyGoal />
         <footer className="trening-footer">
           <div className="trening-f-inner">
             <div className="t-footer-element">
@@ -66,6 +68,7 @@ export default function Trening() {
     )
   }
 
+  const [plansError, setPlansError] = useState(false)
   const [ workouts, setWorkouts ] = useState<Array<Workout> | null>(null)
   const [ nextWorkout, setNextWorkout ] = useState<NextWorkout | null>(null)
   const [ workoutsTMonth, setWorkoutsTMonth ] = useState(0)
@@ -106,10 +109,10 @@ export default function Trening() {
       if (data.next_workout) {
         setNextWorkout(data.next_workout)
       }
-    } catch (e) {
-      console.log(e)
+    } catch {
+      setPlansError(true)
     }
-  } 
+  }
 
   function getNext(weekday: number) {
     const today = new Date().getDay()
@@ -158,7 +161,7 @@ export default function Trening() {
 
   }
 
-  function Workouts() {
+  function renderWorkouts() {
     return (
       <div className="workouts-i">
         <header className="workouts-h">
@@ -177,20 +180,22 @@ export default function Trening() {
           </div>
         </header>
         <main className="trening-main">
-          <div className="s">
-            <div className="s-t">
-              <h3>{ workouts?.length ?? 0}</h3>
-              <span>{t() === 1 ? "Trening" : t() === 2 ? "Treningi" : "Treningów"}</span>
+          <WeeklyGoal>{summary => (
+            <div className="s">
+              <div className="s-t">
+                <h3>{ workouts?.length ?? 0}</h3>
+                <span>{t() === 1 ? "Trening" : t() === 2 ? "Treningi" : "Treningów"}</span>
+              </div>
+              <div className="s-t">
+                <h3>{ workoutsTMonth }</h3>
+                <span>Sesji w miesiącu</span>
+              </div>
+              <div className="s-t">
+                <h3>{summary}</h3>
+                <span>Cel w tygodniu</span>
+              </div>
             </div>
-            <div className="s-t">
-              <h3>{ workoutsTMonth }</h3>
-              <span>Sesji w miesiącu</span>
-            </div>
-            <div className="s-t">
-              <h3>3/4</h3>
-              <span>Cel w tygodniu</span>
-            </div>
-          </div>
+          )}</WeeklyGoal>
 
           <div className="n-t">
             { nextWorkout ? 
@@ -260,7 +265,14 @@ export default function Trening() {
   const navigate = useNavigate()
   return (
     <section className="trening-main-con container">
-      { workouts ? <Workouts /> : <NoWorkouts />}
+      {plansError ? <>
+        <div role="alert">
+          Nie udało się pobrać planów.
+          <button onClick={() => { setPlansError(false); void checkAvailability() }}>Ponów</button>
+        </div>
+        <WeeklyGoal />
+      </> : workouts === null ? <p role="status">Wczytywanie treningów…</p>
+        : workouts.length ? renderWorkouts() : renderEmpty()}
     </section>
   )
 }
