@@ -1,0 +1,151 @@
+.weekly-goal {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.trening-main .weekly-goal { 
+  margin-bottom: 16px; 
+}
+.weekly-goal :is(.wg-row, h3, .wg-streak) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.weekly-goal .wg-row { 
+  justify-content: space-between; 
+}
+.weekly-goal :is(h3, dl, dd, fieldset) { 
+  margin: 0; 
+}
+.weekly-goal h3 svg, .weekly-goal b { 
+  color: var(--accent-blue); 
+}
+.weekly-goal .wg-streak svg { 
+  color: var(--accent-orange); 
+}
+.weekly-goal strong { 
+  font-size: 1.4rem; 
+}
+.weekly-goal small { 
+  color: var(--text-secondary); 
+  font-size: .86rem; 
+  line-height: 1.5; 
+}
+.weekly-goal button, .weekly-goal summary {
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--accent-blue-dark);
+  cursor: pointer;
+}
+.weekly-goal button {
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 5px;
+}
+.weekly-goal button:hover { 
+  background: var(--bg-secondary); 
+}
+.weekly-goal button:disabled { 
+  opacity: .6; 
+  cursor: wait; 
+}
+.weekly-goal button.wg-primary { 
+  padding: 10px 16px; 
+}
+.weekly-goal progress {
+  appearance: none;
+  border: 0;
+  background: var(--bg-tertiary);
+  border-radius: 8px;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  accent-color: var(--accent-blue);
+}
+.weekly-goal progress::-webkit-progress-bar { 
+  background: var(--bg-tertiary); 
+}
+.weekly-goal progress::-webkit-progress-value { 
+  background: var(--accent-blue); 
+  border-radius: 8px; 
+}
+.weekly-goal .wg-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  font-size: .8rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+.weekly-goal .wg-grid span {
+  display: grid;
+  place-items: center;
+  margin: 6px auto 0;
+  width: min(100%, 30px);
+  aspect-ratio: 1;
+  background: var(--bg-secondary);
+  border-radius: 50%;
+}
+.weekly-goal [aria-current], .weekly-goal .wg-plan { 
+  font-weight: 700; 
+  color: var(--accent-blue); 
+}
+.weekly-goal .wg-grid .wg-done { 
+  color: white; 
+  background: #16834a; 
+}
+.weekly-goal fieldset { 
+  border: 0; 
+  padding: 0; 
+  min-width: 0; 
+}
+.weekly-goal fieldset .wg-grid { 
+  margin: 15px 0; 
+}
+.weekly-goal fieldset .wg-row { 
+  margin-top: 12px; 
+}
+.weekly-goal .wg-grid button { 
+  background: var(--bg-secondary); 
+  min-height: 40px; 
+}
+.weekly-goal button.wg-primary, .weekly-goal button[aria-pressed=true] {
+  background: var(--accent-blue);
+  color: white;
+  transition: 0.2s;
+}
+.weekly-goal .wg-primary:hover {
+  background-color: var(--accent-blue-dark);
+}
+.weekly-goal details { 
+  border-top: 1px solid var(--border-default); 
+  padding-top: 14px; 
+}
+.weekly-goal dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 14px 0;
+  font-size: .9rem;
+}
+.weekly-goal dd { 
+  text-align: right; 
+  font-weight: 600; 
+}
+.weekly-goal [role=alert] { 
+  color: var(--accent-red); 
+}
