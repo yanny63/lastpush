@@ -12,3 +12,15 @@ export function AuthGuard() {
 
   return <Outlet />
 }
+
+export function GuestGuard() {
+  const { user, checkingUser } = useUser()
+
+  if (checkingUser) return <p role="status">Sprawdzanie sesji…</p>
+
+  if (user) {
+    return <Navigate to={"/"} />
+  }
+
+  return <Outlet />
+}
