@@ -13,6 +13,11 @@ export default function Login() {
   const navigate = useNavigate()
 
   type AuthType = "username" | "email" | "google"
+  type IdentifierType = "email" | "username"
+  type Identifier = {
+    identifier: string
+    type: IdentifierType
+  }
 
   const [ chosenType, setChosenType ] = useState<AuthType>('username')
 
@@ -22,18 +27,30 @@ export default function Login() {
   const [ passwordShown, setPasswordShown ] = useState(false)
   const [ rememberMe, setRememberMe ] = useState(true)
   const [ error, setError ] = useState('')
+  const [ noUsername, setNoUsername ] = useState(false)
+  const [ noEmail, setNoEmail ] = useState(false)
 
   function setErr(error: Error) {
     setError(error.message)
-    const id = window.setTimeout(() => {
-      setError('')
-    }, 3000)
-    return () => window.clearTimeout(id)
   }
 
-  async function handleLogin(identifier: string) {
+  async function handleLogin(e: React.SubmitEvent, data: Identifier) {
+    e.preventDefault()
+    setNoEmail(false)
+    setNoUsername(false)
+    if (!data.identifier || data.identifier.length === 0) {
+      setErr(new Error("Podaj dane logowania"))
+      if (data.type === "email") {
+        setNoEmail(true)
+      }
+      if (data.type === "username") {
+        setNoUsername(true)
+      }
+      return
+    } 
+
     try {
-      await login(identifier, password, getUser)
+      await login(data.identifier, password, getUser)
       navigate("/")
     } catch (err) {
       if (err instanceof Error) {
@@ -73,13 +90,13 @@ export default function Login() {
         <div className="login">
           <AnimatePresence mode="wait">
             { chosenType === 'username' ? 
-            <motion.div key={'username'} className="login-form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }}>
+            <motion.form onSubmit={(e) => {handleLogin(e, { identifier: username, type:  "username" })}} key={'username'} className="login-form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }}>
               <div className="input-border">
                 <span className="input-placeholder">
                   <IconUser stroke={2} />
                   <span>Nazwa Użytkownika</span>  
                 </span>
-                <input type="text" id="username" placeholder="" className="form-input" value={username} onChange={(e) => {setUsername(e.target.value)}} required />
+                <input className={noUsername ? "form-input login-error" : "form-input"} type="text" id="username" placeholder="" value={username} onChange={(e) => {setUsername(e.target.value)}} />
               </div>
               <div className="input-border">
                 <span className="input-placeholder">
@@ -100,19 +117,19 @@ export default function Login() {
                     </label>
                   </div>
                   <Link to={'/reset'} className="reset-password">Zresetuj hasło</Link>
-                  <button className="login-button" disabled={username.length < 2 || password.length < 8} onClick={() => {handleLogin(username)}}>
+                  <button type="submit" className="login-button">
                     <span>Zaloguj się</span>
                   </button>
                 </div>
-            </motion.div>
+            </motion.form>
             : chosenType === 'email' ? 
-            <motion.div key={'email'} className="login-form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }}>
+            <motion.form onSubmit={(e) => handleLogin(e, { identifier: email, type: "email" })} key={'email'} className="login-form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }}>
               <div className="input-border">
                 <span className="input-placeholder">
                   <IconMail stroke={2} />
                   <span>Email</span>  
                 </span>
-                <input type="email" id="email" placeholder="" className="form-input" value={email} onChange={(e) => {setEmail(e.target.value)}} required />
+                <input type="email" id="email" placeholder="" className={noEmail ? "form-input login-error" : "form-input"} value={email} onChange={(e) => {setEmail(e.target.value)}} />
               </div>
               <div className="input-border">
                 <span className="input-placeholder">
@@ -133,11 +150,11 @@ export default function Login() {
                     </label>
                   </div>
                   <Link to={'/reset'} className="reset-password">Zresetuj hasło</Link>
-                  <button className="login-button" disabled={email.length < 3 || password.length < 8} onClick={() => {handleLogin(email)}}>
+                  <button className="login-button" type="submit">
                     <span>Zaloguj się</span>
                   </button>
                 </div>
-            </motion.div> :
+            </motion.form> :
             <motion.div key={'google'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }}>
               <div className="google">
                 <div className="continue-google">

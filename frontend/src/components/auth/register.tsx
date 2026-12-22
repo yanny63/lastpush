@@ -6,6 +6,8 @@ import gsap from "gsap";
 import DrawSVGPlugin from "gsap/DrawSVGPlugin";
 import useRegConnect from "../../utils/regWs";
 import { useNavigate } from "react-router-dom";
+import { login } from "../../utils/utils";
+import useUser from "../../contexts/userContext";
 const API_URL = import.meta.env.VITE_BACKEND_ADDRESS
 
 gsap.registerPlugin(DrawSVGPlugin)
@@ -35,6 +37,7 @@ export function Google({ w = 24, h = 24 }: {w?: number, h?: number}) {
 
 export default function Register() {
   const navigate = useNavigate()
+  const { getUser } = useUser()
 
   const [ chosenType, setChosenType ] = useState<AuthType>("email")
   const [ nickname, setNickname ] = useState<string>("")
@@ -86,6 +89,7 @@ export default function Register() {
     }
 
     const data = await res.json()
+    await login(user.username, user.password, getUser)
     setRegistering(false)
     navigate("/")
   }
@@ -182,7 +186,7 @@ export default function Register() {
         <div className="register-form">
           <AnimatePresence mode="wait">
             { chosenType === "email" ? 
-            <motion.div key={"email"} className="form" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ duration: 0.2 }}>
+            <motion.form onSubmit={(e) => {e.preventDefault(); register({ username: nickname, email: email, password: password })}} key={"email"} className="form" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ duration: 0.2 }}>
               <div className="input-border">
                 <span className="input-placeholder">
                   <IconUser stroke={2} />
@@ -266,8 +270,8 @@ export default function Register() {
                 </motion.div>}
               </AnimatePresence>
               
-              <button className={registering ? "send-form no-hover" : "send-form"} disabled={nickname.length < 2 || !hasMinLength || !hasSpecialChar || !containsUppercase || email.length < 3}
-              onClick={() => {register({ username: nickname, email: email, password: password })}} ref={buttonRef}>
+              <button type="submit" className={registering ? "send-form no-hover" : "send-form"} disabled={nickname.length < 2 || !hasMinLength || !hasSpecialChar || !containsUppercase || email.length < 3}
+               ref={buttonRef}>
                 <AnimatePresence>
                   { registering ? 
                   <>
@@ -284,7 +288,7 @@ export default function Register() {
                 </AnimatePresence>
               </button>
               <p className="download-app">Masz telefon pod ręką?<a download={""}>Pobierz aplikacje</a></p>
-            </motion.div> : 
+            </motion.form> : 
             <motion.div key={"google"} className="" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
               <div className="google">
                 <div className="continue-google">
