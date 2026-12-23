@@ -30,7 +30,7 @@ export interface WorkoutSession {
   id: string
   schema_id: string
   workout_name: string
-  started_at: string | null
+  started_at?: string
   completed_at?: string
   status: WorkoutSessionStatus
   weekday?: number 
@@ -232,8 +232,6 @@ export function removeLocal(id: string) {
   return transaction("readwrite", store => store.delete(id))
 }
 
-// Only restore drafts after the API confirms ownership and the active session ID.
-// Older records have no pending flag and may lack schema_id.
 export async function restoreDraft(session: WorkoutSession) {
   const local = await transaction<CachedSession | undefined>("readonly", store => store.get(session.id))
   if (!local || local.pending?.length === 0 || (local.schema_id && local.schema_id !== session.schema_id)

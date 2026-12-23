@@ -7,6 +7,7 @@ import { IconArrowNarrowLeft, IconBarbell, IconBulb, IconCalendar, IconCheck, Ic
 import { parseDay } from "../utils/utils"
 import { AnimatePresence, motion } from "framer-motion"
 import * as Dialog from '@radix-ui/react-dialog'
+import { Confetti } from "../utils/confetti"
 
 
 export default function Workout() {
@@ -38,6 +39,7 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
   const elapsedTime = useRef(0)
   const sectionRef = useRef<HTMLElement | null>(null)
   const stepsRef = useRef<HTMLDivElement | null>(null)
+  const [ confettiParent, setConfettiParent ] = useState<HTMLDivElement | null>(null)
 
   const requested = Number(params.get("position"))
   const currentExercise = Math.max(1, (workout?.exercises.findIndex(e => e.position === requested) ?? -1) + 1)
@@ -72,6 +74,13 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
         if (!cancelled) setLocalError(true)
         return session
       })
+      if (!!restored.started_at) {
+        const startedAtMs = Date.parse(restored.started_at);
+
+        if (Number.isFinite(startedAtMs)) {
+          elapsedTime.current = Date.now() - startedAtMs;
+        } 
+      }
       if (cancelled) return
       synced.current = session
       latest.current = restored
@@ -114,6 +123,10 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
 
     return () => clearInterval(interval)
   }, [running])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" })
+  }, [finished])
 
   const group = workout && get_most_common(workout.exercises)
   const mostCommon = group === "full_body" ? "Całe ciało"
@@ -229,19 +242,20 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
 
   return (
     <section className="session-section container" ref={sectionRef}>
-      {loadError ? <div role="alert">
+      {loadError ? <div role="alert" className="alert">
         Nie udało się wczytać sesji. Sprawdź połączenie lub wybierz aktywny trening.
         <button onClick={() => { setLoadError(false); setRetry(n => n + 1) }}>Ponów</button>
         <Link to={`/workout/${schemaId}/start`}>Wróć do planu</Link>
       </div> : !workout && <p role="status">Wczytywanie sesji…</p>}
       {localError && <p role="alert">Problem z pamięcią lokalną. Kopia treningu może być nieaktualna.</p>}
-      {syncError && workout && !finished && <div role="alert">
+      {syncError && workout && !finished && <div className="alert" role="alert">
         Nie udało się zapisać zmian na serwerze.
         <button onClick={() => saveProgress(workout)}>Ponów zapis</button>
       </div>}
       { finished ? 
       <>
-      <div className="workout-finished-container">
+      <div ref={setConfettiParent} className="workout-finished-container">
+        { confettiParent && <Confetti parent={confettiParent} /> }
         <div className="workout-finished-top">
           <div className="workout-par"></div>
           <div className="workout-finished-icon">
