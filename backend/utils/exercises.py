@@ -1,5 +1,6 @@
 import psycopg2
 from psycopg2.extras import execute_values
+
 import json
 import os
 from dotenv import load_dotenv
@@ -47,4 +48,21 @@ def insertExercises():
   except Exception as e:
     print(f"Error: {e}")
 
-insertExercises()
+def updateExercises():
+  with open("../data/exercises_with_videos.json") as f:
+    exercises = json.load(f)
+
+  try:
+      with connection:
+        with connection.cursor() as cur:
+          query = "UPDATE exercises SET video_url = %s WHERE name = %s AND muscle_group = %s"
+          values = [
+            (exercise["video_url"], exercise["name"], exercise["muscle_group"])
+            for exercise in exercises
+          ]
+          cur.executemany(query, values)
+
+  except Exception as e:
+    print(f"Error: {e}")
+
+updateExercises()

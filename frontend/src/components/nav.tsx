@@ -224,14 +224,14 @@ function Nav({ navVisibleRef, notifications }: {navVisibleRef: React.RefObject<b
                     <span>{option.text}</span>
                   </div>
                 ))}
-                <div className="prefered-theme nav-p-o">
+                {/* <div className="prefered-theme nav-p-o">
                   <IconMoon stroke={2} />
                   <span className="theme-toggle-text">Tryb Ciemny</span>
                   <button type="button" className={prefersDark ? "theme-toggle-container prefers-dark" : "theme-toggle-container"} aria-pressed={prefersDark} aria-label="Przełącz tryb ciemny"
                   onClick={() => {setPrefersDark(prev => !prev)}}>
                     <span className={prefersDark ? "theme-toggle prefers-dark" : "theme-toggle"}></span>
                   </button>
-                </div>
+                </div> */}
                 <div className="account-option nav-p-o red" onClick={() => {_logout()}}>
                   <IconLogout stroke={2} />
                   <span>Wyloguj</span>

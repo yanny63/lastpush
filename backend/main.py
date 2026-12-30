@@ -359,7 +359,7 @@ async def get_workout_data(workout_id: str, user_id: str):
     return None
 
   exercises = await fetch_all(
-    """SELECT e.id, e.name AS exercise_name, e.image_url, e.muscle_group, we.position, we.target_sets, we.target_reps_min, we.target_reps_max, we.rest_seconds
+    """SELECT e.id, e.name AS exercise_name, e.image_url, e.video_url, e.muscle_group, we.position, we.target_sets, we.target_reps_min, we.target_reps_max, we.rest_seconds
       FROM workout_schema_exercises AS we
       LEFT JOIN exercises AS e ON e.id = we.exercise_id
       WHERE we.schema_id = %s
@@ -449,7 +449,7 @@ def load_session(schema_id, user_id, create=False):
       cur.execute("SELECT min(weekday) AS weekday FROM workout_schedule_days WHERE schema_id = %s", (schema_id,))
       session["weekday"] = cur.fetchone()["weekday"]
       cur.execute(
-        """SELECT e.id, ex.name AS exercise_name, ex.muscle_group, e.position, e.notes,
+        """SELECT e.id, ex.name AS exercise_name, ex.muscle_group, ex.video_url, e.position, e.notes,
                   e.rest_seconds, e.target_reps_min, e.target_reps_max, e.target_sets, ex.image_url,
                   COALESCE(json_agg(s ORDER BY s.set_number) FILTER (WHERE s.id IS NOT NULL), '[]') AS sets
            FROM workout_exercises e

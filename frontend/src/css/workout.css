@@ -1236,6 +1236,20 @@
   color: var(--accent-blue-dark);
 }
 
+.exercise-demonstration {
+  width: 100%;
+  min-height: 226px;
+  border: none;
+  outline: none;
+  border-radius: 12px;
+}
+.exercise-demonstration-overlay {
+  width: 100%;
+  height: 80dvh;
+  border: none;
+  outline: none;
+}
+
 @media (max-width: 1024px) {
   .session-section {
     gap: 24px;
@@ -1495,6 +1509,9 @@
 
   .workout-dialog-wrapper {
     padding: 16px;
+  }
+  .workout-dialog-wrapper:has(.exercise-demonstration-overlay) {
+    padding: 0;
   }
 
   .workout-dialog-wrapper .d-content {

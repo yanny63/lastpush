@@ -42,6 +42,7 @@ export interface SessionExercise {
   exercise_name: string
   position: number
   image_url: string
+  video_url: string
   muscle_group: string
   target_sets: number
   target_reps_min: number
@@ -79,7 +80,8 @@ export interface Exercises {
   rest_seconds: number,
   target_reps_min: number,
   target_reps_max: number,
-  image_url: string
+  image_url: string,
+  video_url: string
 }
 
 export function get_most_common(exercises: SessionExercise[]) {
@@ -131,7 +133,7 @@ export async function getSession(schemaId: string, create = false): Promise<Work
   return session
 }
 
-// Edits replace only the changed set object. Unchanged sets share the server snapshot.
+// Edits replace only the changed set object. Unchanged sets share the server snapshot
 function changedExercises(workout: WorkoutSession, baseline: WorkoutSession | null) {
   const saved = new Set(baseline?.exercises.flatMap(e => e.sets))
   return workout.exercises.map(e => ({

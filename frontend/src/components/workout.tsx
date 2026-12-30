@@ -40,6 +40,7 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
   const sectionRef = useRef<HTMLElement | null>(null)
   const stepsRef = useRef<HTMLDivElement | null>(null)
   const [ confettiParent, setConfettiParent ] = useState<HTMLDivElement | null>(null)
+  const [ demonstration, setDemonstration ] = useState(false)
 
   const requested = Number(params.get("position"))
   const currentExercise = Math.max(1, (workout?.exercises.findIndex(e => e.position === requested) ?? -1) + 1)
@@ -381,7 +382,7 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
               <span>{ String(currentExercise).padStart(2, "0") } </span> / { String(workout?.exercises.length).padStart(2, "0") }
             </div>
           </div>
-          <div className="session-h">
+          <div className="session-h" onClick={() => {setDemonstration(true)}}>
             <img src={equipment_photos.dumbbell} alt="Panel photo" />
             <div className="controls">
               <span className="i-play">
@@ -416,39 +417,47 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
             </header>
 
             <main className="sets-content">
-              <AnimatePresence>
-                <div key={"sets-caption"} className="sets-caption">
-                  <strong>{ workout.exercises[currentExercise - 1].target_sets } serie</strong>
-                  <span> × </span>
-                  <span>{ workout.exercises[currentExercise - 1].target_reps_min }-{workout.exercises[currentExercise - 1].target_reps_max } powtórzeń</span>
-                </div>
-                <div key={"sets-content"} className="sets-content">
-                  <table className="sets-table">
-                    <thead>
-                      <tr className="table-header">
-                        <th>Seria</th>
-                        <th>Ciężar (kg)</th>
-                        <th>Powtórzenia</th>
-                        <th>Gotowe</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      { workout.exercises[currentExercise - 1].sets.map((set) => (
-                        <tr className={set.completed ? "set-row completed" : "set-row"} key={set.id}>
-                          <td className="set-number"><span>{ set.set_number }</span></td>
-                          <td><input className="set-weight" inputMode="decimal" aria-label={`Ciężar w kg, seria ${set.set_number}`} readOnly={set.completed} type="number" min={0} max={1000} value={set.weight_kg ?? ""} onChange={(e) => {setSet(set.id, "weight_kg", e.target.value === "" ? undefined : Number(e.target.value))}} /></td>
-                          <td><input className="set-reps" inputMode="numeric" aria-label={`Powtórzenia, seria ${set.set_number}`} readOnly={set.completed} type="number" min={1} max={500} value={set.reps ?? ""} onChange={(e) => {setSet(set.id, "reps", e.target.value === "" ? undefined : Number(e.target.value))}} /></td>
-                          <td>
-                            <button className="set-check" aria-label={`Ukończ serię ${set.set_number}`} disabled={set.completed} onClick={() => {completeSet(set.id)}}>
-                              <IconCheck stroke={2} />
-                            </button>
-                          </td>
+              <AnimatePresence mode="wait">
+                { tab === 0 ?
+                <motion.div key={"sets"} initial={{ transform: "translateX(0)", opacity: 1 }} animate={{ transform: "translateX(0)", opacity: 1 }} exit={{ transform: "translateX(-40px)", opacity: 0 }} transition={{ duration: 0.3 }}>
+                  <div key={"sets-caption"} className="sets-caption">
+                    <strong>{ workout.exercises[currentExercise - 1].target_sets } serie</strong>
+                    <span> × </span>
+                    <span>{ workout.exercises[currentExercise - 1].target_reps_min }-{workout.exercises[currentExercise - 1].target_reps_max } powtórzeń</span>
+                  </div>
+                  <div key={"sets-content"} className="sets-content">
+                    <table className="sets-table">
+                      <thead>
+                        <tr className="table-header">
+                          <th>Seria</th>
+                          <th>Ciężar (kg)</th>
+                          <th>Powtórzenia</th>
+                          <th>Gotowe</th>
                         </tr>
-                      ))}
-                    </tbody>
-                    
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        { workout.exercises[currentExercise - 1].sets.map((set) => (
+                          <tr className={set.completed ? "set-row completed" : "set-row"} key={set.id}>
+                            <td className="set-number"><span>{ set.set_number }</span></td>
+                            <td><input className="set-weight" inputMode="decimal" aria-label={`Ciężar w kg, seria ${set.set_number}`} readOnly={set.completed} type="number" min={0} max={1000} value={set.weight_kg ?? ""} onChange={(e) => {setSet(set.id, "weight_kg", e.target.value === "" ? undefined : Number(e.target.value))}} /></td>
+                            <td><input className="set-reps" inputMode="numeric" aria-label={`Powtórzenia, seria ${set.set_number}`} readOnly={set.completed} type="number" min={1} max={500} value={set.reps ?? ""} onChange={(e) => {setSet(set.id, "reps", e.target.value === "" ? undefined : Number(e.target.value))}} /></td>
+                            <td>
+                              <button className="set-check" aria-label={`Ukończ serię ${set.set_number}`} disabled={set.completed} onClick={() => {completeSet(set.id)}}>
+                                <IconCheck stroke={2} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      
+                    </table>
+                  </div>
+                </motion.div>
+                :
+                <motion.div style={{ paddingBlock: "12px" }} key={"video"} initial={{ transform: "translateX(0)", opacity: 1 }} animate={{ transform: "translateX(0)", opacity: 1 }} exit={{ transform: "translateX(-40px)", opacity: 0 }} transition={{ duration: 0.3 }}>
+                  <iframe className="exercise-demonstration" title="Exercise demonstration" allowFullScreen={true} src={workout.exercises[currentExercise - 1].video_url.replace("watch?v=", "embed/")} />
+                </motion.div>
+                }
               </AnimatePresence>
               <AnimatePresence>
                 { remainingRest > 0 &&
@@ -602,6 +611,17 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
                       <button className="r" disabled={ending} onClick={() => {setConfirmFinish(false)}}>Wróć do treningu</button>
                     </footer>
                   </motion.div>
+                </Dialog.Content>
+              </div>
+            </Dialog.Portal>}
+            { demonstration &&
+            <Dialog.Portal forceMount>
+              <Dialog.Overlay asChild forceMount>
+                <motion.div className="d-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}></motion.div>
+              </Dialog.Overlay>
+              <div className="dialog-wrapper workout-dialog-wrapper" onClick={() => {setDemonstration(false)}}>
+                <Dialog.Content asChild forceMount>
+                  { workout ? <iframe className="exercise-demonstration-overlay" title="Exercise demonstration" allowFullScreen={true} src={workout.exercises[currentExercise - 1].video_url.replace("watch?v=", "embed/")} /> : <span>Nie udało się załadować filmu</span>}
                 </Dialog.Content>
               </div>
             </Dialog.Portal>}
