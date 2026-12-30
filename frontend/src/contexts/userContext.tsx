@@ -37,7 +37,7 @@ export function UserProvider({ children }: {children: ReactNode}) {
         setUser(null)
         return null
       }
-      const res = await fetch(`${API_URL}/me`, {
+      const res = await fetch(`${API_URL}/api/me`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (!res.ok) throw new Error("Nie można pobrać profilu użytkownika")

@@ -213,10 +213,6 @@
   background-color: var(--accent-blue-dark);
 }
 
-.trening-main {
-
-}
-
 .s {
   border-top: 1px solid var(--border-default);
   padding-block: 20px;
@@ -232,7 +228,7 @@
   border-radius: 12px;
   padding: 12px 24px;
   text-align: center;
-  background-color: var(--bg-secondary);
+  background-color: var(--bg-primary);
 }
 
 .n-t {
@@ -252,7 +248,7 @@
 }
 
 .t {
-  background-color: var(--bg-secondary);
+  background-color: var(--bg-primary);
   border: 1px solid var(--border-default);
   border-radius: 12px;
   padding: 24px;
@@ -300,10 +296,6 @@
   gap: 20px;
 }
 
-.t, .s-t, .w {
-  box-shadow: 0 0 20px -8px rgba(0, 0, 0, 0.3);
-}
-
 .w {
   display: flex;
   flex-direction: column;
@@ -312,7 +304,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   padding: 12px 24px;
-  background-color: var(--bg-secondary);
+  background-color: var(--bg-primary);
 }
 
 .w-h {
@@ -338,6 +330,10 @@
   width: 40px;
   height: 40px;
   border-radius: 6px;
+  background-color: var(--accent-blue);
+  color: #fff;
+  display: grid;
+  place-items: center;
 }
 
 .w-f {
@@ -371,7 +367,6 @@
   translate: 2px;
 }
 
-/* Mobile overrides stay scoped to the training overview. */
 @media (max-width: 1024px) {
   .trening-main-con.container {
     width: 100%;

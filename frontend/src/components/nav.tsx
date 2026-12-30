@@ -153,8 +153,15 @@ function Nav({ navVisibleRef, notifications }: {navVisibleRef: React.RefObject<b
           </div>
           
           <div className="nav-mobile-utils">
-            <Notifications />
-            <Profile />
+            { user ? 
+            <>
+              <Notifications />
+              <Profile />
+            </>
+            :
+            <Link to={"/login"} className="nav-login-button">
+              Zaloguj się
+            </Link>}
           </div>
         </div>
         { createPortal(

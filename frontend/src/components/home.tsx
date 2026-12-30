@@ -1,4 +1,3 @@
-import logApp from "../images/log-app.png";
 import React, { useState, useEffect, useRef } from "react";
 import { IconBarbell, IconChartBar, IconHistory } from "@tabler/icons-react";
 import useUser from "../contexts/userContext";
@@ -8,9 +7,10 @@ function FirstHomeSection({ ref }: {ref: React.RefObject<HTMLDivElement | null>}
     <section className="home-section" id="home">
       <div ref={ref} className="home-page container">
         <div className="header-btn-container">
-          <a className="download-button" download={""}>
+          <div></div>
+          {/* <a className="download-button" download={""}>
             <span>Zainstaluj na Android/iOS</span>
-          </a>
+          </a> */}
           <div className="home-header">
             <p className="home-hero-kicker">TRENINGI, KTÓRE MASZ POD KONTROLĄ</p>
             <h1 className="header-gradient">LastPush</h1>

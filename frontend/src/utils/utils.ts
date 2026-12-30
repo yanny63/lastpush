@@ -8,7 +8,7 @@ type ApiError = {
 export async function login(identifier: string, password: string, getUser: () => Promise<UserData | null>) {
   if (localStorage.getItem('access-token')) return
   
-  const res = await fetch(`${API_URL}/login`, {
+  const res = await fetch(`${API_URL}/api/login`, {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({
@@ -38,7 +38,7 @@ export interface TypeProfile {
 }
 
 export async function getProfile(id: string) {
-  const res = await fetch(`${API_URL}/profile/${id}`)
+  const res = await fetch(`${API_URL}/api/profile/${id}`)
   if (!res.ok) {
     throw new Error(res.statusText)
   }
@@ -56,7 +56,7 @@ export async function friend(friend_id: string) {
   const token = localStorage.getItem('access-token')
   if (!token) return
 
-  const res = await fetch(`${API_URL}/friend?friend_id=${friend_id}`, {
+  const res = await fetch(`${API_URL}/api/friend?friend_id=${friend_id}`, {
     method: "POST",
     headers: {"Authorization": `Bearer ${token}`}
   })
@@ -71,7 +71,7 @@ export async function unfriend(friend_id: string) {
   const token = localStorage.getItem('access-token')
   if (!token) return
 
-  const res = await fetch(`${API_URL}/unfriend?friend_id=${friend_id}`, {
+  const res = await fetch(`${API_URL}/api/unfriend?friend_id=${friend_id}`, {
     method: "POST",
     headers: {"Authorization": `Bearer ${token}`}
   }) 

@@ -1,9 +1,10 @@
 import WeeklyGoal from "./weeklyGoal"
-import { IconArrowNarrowRight, IconArrowUpRight, IconBarbell, IconCalendarPlus, IconChartBar, IconDots, IconHistory, IconPlus, IconTrophy } from "@tabler/icons-react"
+import { IconArrowNarrowRight, IconArrowUpRight, IconBarbell, IconCalendarPlus, IconChartBar, IconDots, IconHistory, IconMan, IconPlus, IconTrophy, IconUser } from "@tabler/icons-react"
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import "../css/trening.css"
 import { type Workout } from "../utils/workout"
+import { Accessibility, BicepsFlexed, Footprints, HandFist, PersonStanding } from "lucide-react"
 const API_URL = import.meta.env.VITE_BACKEND_ADDRESS
 
 interface NextWorkout {
@@ -15,7 +16,7 @@ interface NextWorkout {
 }
 
 interface TrainingI {
-  workout: Workout[],
+  workout: (Workout & { svg_template: string })[] ,
   next_workout: NextWorkout
 }
 
@@ -69,7 +70,7 @@ export default function Trening() {
   }
 
   const [plansError, setPlansError] = useState(false)
-  const [ workouts, setWorkouts ] = useState<Array<Workout> | null>(null)
+  const [ workouts, setWorkouts ] = useState<Array<Workout & { svg_template: string }> | null>(null)
   const [ nextWorkout, setNextWorkout ] = useState<NextWorkout | null>(null)
   const [ workoutsTMonth, setWorkoutsTMonth ] = useState(0)
 
@@ -97,7 +98,7 @@ export default function Trening() {
     const token = localStorage.getItem("access-token")
     if (!token) return
     try {
-      const res = await fetch(`${API_URL}/workouts`, {
+      const res = await fetch(`${API_URL}/api/workouts`, {
         headers: {"Authorization": `Bearer ${token}`}
       })
       if (!res.ok) {
@@ -159,6 +160,31 @@ export default function Trening() {
 
   function openAlterWorkoutModal(id: string) {
 
+  }
+
+  function RenderSvg(workout: Workout & { svg_template: string }) {
+    switch (workout.svg_template) {
+      case "push":
+        return (
+          <HandFist />
+        )
+      case "pull":
+        return (
+          <BicepsFlexed />
+        )
+      case "legs":
+        return (
+          <Footprints />
+        )
+      case "upper":
+        return (
+          <PersonStanding />
+        )
+      case "full_body":
+        return (
+          <Accessibility />
+        )
+    }
   }
 
   function renderWorkouts() {
@@ -234,7 +260,7 @@ export default function Trening() {
                 <div className="w" key={workout.id}>
                   <header className="w-h">
                     <div className="i">
-                      { /* dodac customisable ikonki do treningow */ }
+                      { RenderSvg(workout) }
                     </div>
                     <div className="w-svg">
                       <IconDots stroke={2} />

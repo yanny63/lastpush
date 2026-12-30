@@ -72,7 +72,7 @@ export default function newWorkout() {
       return
     }
     try {
-      const res = await fetch(`${API_URL}/workout`, {
+      const res = await fetch(`${API_URL}/api/workout`, {
         method: "POST",
         headers: {"Authorization": `Bearer ${token}`, "Content-Type": "application/json"},
         body: JSON.stringify({

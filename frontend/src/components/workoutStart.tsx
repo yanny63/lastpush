@@ -38,7 +38,7 @@ function Plan({ id }: { id: string }) {
         setWorkout({ id: schemaId, name: session.workout_name, weekday: session.weekday, exercises: restored.exercises })
         return
       }
-      const res = await fetch(`${API_URL}/workout/${schemaId}`, {
+      const res = await fetch(`${API_URL}/api/workout/${schemaId}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("access-token")}` },
         signal: AbortSignal.timeout(15000)
       })

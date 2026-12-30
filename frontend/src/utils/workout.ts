@@ -106,7 +106,7 @@ export function get_most_common(exercises: SessionExercise[]) {
 async function sessionRequest(path: string, options: RequestInit = {}) {
   const token = localStorage.getItem("access-token")
   if (!token) throw new Error("Zaloguj się ponownie")
-  const response = await fetch(`${API_URL}/session${path}`, {
+  const response = await fetch(`${API_URL}/api/session${path}`, {
     ...options,
     headers: { Authorization: `Bearer ${token}`, ...options.headers },
     signal: AbortSignal.timeout(15000)

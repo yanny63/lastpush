@@ -70,7 +70,7 @@ export default function Register() {
 
   const register = async (user: Credentials) => {
     setRegistering(true)
-    const res = await fetch(`${API_URL}/register`, {
+    const res = await fetch(`${API_URL}/api/register`, {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify(user)

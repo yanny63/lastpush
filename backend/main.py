@@ -1,13 +1,13 @@
+import dotenv
+dotenv.load_dotenv()
+
 from fastapi import FastAPI, Form, HTTPException, Query, WebSocket, Depends, WebSocketException, status, WebSocketDisconnect
 from fastapi.security import OAuth2PasswordBearer
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 import psycopg2
-from psycopg2 import pool
 from psycopg2.extras import RealDictCursor
 from psycopg2.errors import UniqueViolation
-import dotenv
 import os
 from pydantic import EmailStr, BaseModel, ValidationError, Field
 from utils.passwords import Passwords
@@ -18,8 +18,8 @@ import secrets
 import hashlib
 from typing import Optional
 from uuid import UUID
-
-dotenv.load_dotenv()
+from services.workout_analitycs import get_total_training_time, get_total_workouts
+from utils.db import execute, fetch_all, fetch_one, execute_get_one, conn_pool
 
 base_url = os.getenv("BASE_URL")
 
@@ -38,66 +38,7 @@ app.mount("/uploads", StaticFiles(directory="images"), name="uploads")
 
 auth_scheme = OAuth2PasswordBearer(tokenUrl='token', auto_error=False)
 
-conn_pool = pool.ThreadedConnectionPool(
-  minconn=1,
-  maxconn=10,
-  dsn=os.getenv("DATABASE_URL"),
-)
-
 SECRET_KEY = os.getenv("SECRET_KEY")
-
-def _fetch_one(query, params=None):
-  try:
-    conn = conn_pool.getconn()
-    with conn.cursor(cursor_factory=RealDictCursor) as cur:
-      cur.execute(query, params)
-      return cur.fetchone()
-  finally:
-    conn_pool.putconn(conn)
-
-def _fetch_all(query, params=None):
-  try:
-    conn = conn_pool.getconn()
-    with conn.cursor(cursor_factory=RealDictCursor) as cur:
-      cur.execute(query, params)
-      return cur.fetchall()
-  finally:
-    conn_pool.putconn(conn)
-
-def _execute(query, params=None):
-  try:
-    conn = conn_pool.getconn()
-    with conn.cursor(cursor_factory=RealDictCursor) as cur:
-      cur.execute(query, params)
-      conn.commit()
-  except:
-    conn.rollback()
-    raise
-  finally:
-    conn_pool.putconn(conn)
-
-def _execute_get_one(query, params=None):
-  try:
-    conn = conn_pool.getconn()
-    with conn.cursor(cursor_factory=RealDictCursor) as cur:
-      cur.execute(query, params)
-      row = cur.fetchone()
-    conn.commit()
-    return row
-  finally:
-    conn_pool.putconn(conn)
-
-async def fetch_all(query, params=None):
-  return await run_in_threadpool(_fetch_all, query, params)
-
-async def fetch_one(query, params=None):
-  return await run_in_threadpool(_fetch_one, query, params)
-
-async def execute(query, params=None):
-  return await run_in_threadpool(_execute, query, params)
-
-async def execute_get_one(query, params=None):
-  return await run_in_threadpool(_execute_get_one, query, params)
 
 class Email(BaseModel):
   email: EmailStr
@@ -107,7 +48,7 @@ class User(BaseModel):
   email: str
   password: str
 
-@app.post("/register")
+@app.post("/api/register")
 async def register(user: User):
   username = user.username
   email = user.email
@@ -139,7 +80,7 @@ class Login(BaseModel):
   identifier: str
   password: str
 
-@app.post("/login")
+@app.post("/api/login")
 async def login(user: Login):
   u = await fetch_one(
     "SELECT * FROM users WHERE email = %s OR username = %s", (user.identifier, user.identifier)
@@ -176,7 +117,7 @@ async def wsVerify(websocket: WebSocket, session: Optional[str] = None):
   except WebSocketDisconnect:
     await registrationWs.disconnect(session)
 
-@app.get("/me")
+@app.get("/api/me")
 async def getMe(token = Depends(auth_scheme)):
   if not token:
     raise HTTPException(status_code=404)
@@ -200,7 +141,7 @@ async def getMe(token = Depends(auth_scheme)):
 
   return user
 
-@app.get("/profile/{id}")
+@app.get("/api/profile/{id}")
 async def profile(id: str, token = Depends(auth_scheme)):
   try:
     payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
@@ -231,7 +172,7 @@ async def profile(id: str, token = Depends(auth_scheme)):
 
   return profile
 
-@app.post("/friend")
+@app.post("/api/friend")
 async def friend(token = Depends(auth_scheme), friend_id: str = Query(...)):
   try:
     payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
@@ -294,7 +235,33 @@ class Workout(BaseModel):
   exercises: list[Exercises]
   when: Optional[int] = None
 
-@app.post("/workout")
+def get_svg(e: list[Exercises]):
+  pool = {
+    "push": 0,
+    "pull": 0,
+    "legs": 0
+  } 
+  for exercise in e: 
+    match exercise.movement_type:
+      case "push":
+        pool["push"] += 1
+      case "pull":
+        pool["pull"] += 1
+      case "legs":
+        pool["legs"] += 1
+      case _:
+        continue
+
+  if pool["legs"] == pool["pull"] and pool["pull"] == pool["push"]:
+    return "full_body"
+
+  if pool["pull"] == pool["push"]:
+    return "upper"
+
+  return max(pool, key=pool.get)
+
+
+@app.post("/api/workout")
 async def saveWorkout(workout: Workout, token: str = Depends(auth_scheme)):
   if not token:
     raise HTTPException(status_code=401, detail="Zaloguj się, aby zapisać trening")
@@ -308,8 +275,10 @@ async def saveWorkout(workout: Workout, token: str = Depends(auth_scheme)):
 
   user_id = payload.get('sub')
 
+  svg = get_svg(workout.exercises)
+
   schema = await execute_get_one(
-    "INSERT INTO workout_schemas (user_id, name) VALUES (%s, %s) RETURNING id", (user_id, workout.name)
+    "INSERT INTO workout_schemas (user_id, name, svg_template) VALUES (%s, %s, %s) RETURNING id", (user_id, workout.name, svg)
   )
 
   if workout.when:
@@ -326,7 +295,7 @@ async def saveWorkout(workout: Workout, token: str = Depends(auth_scheme)):
       VALUES (%s, %s, %s, %s, %s, %s, %s)""", (schema.get('id'), exercise.id, index + 1, exercise.sets, min_reps, max_reps, exercise.rest_seconds)
     )
 
-@app.get("/workouts")
+@app.get("/api/workouts")
 async def workouts(token: str = Depends(auth_scheme)):
   if not token:
     raise HTTPException(status_code=401, detail="Zaloguj się, aby zobaczyć swoje treningi")
@@ -401,7 +370,7 @@ async def get_workout_data(workout_id: str, user_id: str):
   
   return workout
 
-@app.get("/workout/{workout_id}")
+@app.get("/api/workout/{workout_id}")
 async def w(workout_id: str, token: str = Depends(auth_scheme)):
   try: 
     payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
@@ -439,7 +408,6 @@ def load_session(schema_id, user_id, create=False):
   conn = conn_pool.getconn()
   try:
     with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
-      # Serialize starts for this plan so concurrent clicks resume the same session.
       cur.execute(
         """SELECT id, name FROM workout_schemas WHERE id = %s AND user_id = %s"""
         + (" FOR UPDATE" if create else ""), (schema_id, user_id)
@@ -497,12 +465,12 @@ def load_session(schema_id, user_id, create=False):
     conn_pool.putconn(conn)
 
 
-@app.get("/session/{schema_id}")
+@app.get("/api/session/{schema_id}")
 def find_workout(schema_id: UUID, user_id: str = Depends(session_user)):
   return load_session(str(schema_id), user_id)
 
 
-@app.post("/session")
+@app.post("/api/session")
 def new_session(schema_id: UUID, user_id: str = Depends(session_user)):
   return load_session(str(schema_id), user_id, create=True)
 
@@ -524,7 +492,7 @@ class SessionUpdate(BaseModel):
   exercises: list[SessionExercise]
   finished: bool = False
 
-@app.patch("/session/{session_id}")
+@app.patch("/api/session/{session_id}")
 def update_session(session_id: UUID, session: SessionUpdate, user_id: str = Depends(session_user)):
   conn = conn_pool.getconn()
   try:
@@ -562,7 +530,7 @@ async def get_monthly_workout_count(year: str = Query(...), month: str = Query(.
 
   try:
     payload = jwt.decode(token, SECRET_KEY, ["HS256"])
-  except jwt.ExpiredSignatureError as e:
+  except jwt.ExpiredSignatureError:
     raise HTTPException(status_code=401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
   except jwt.InvalidTokenError:
     raise HTTPException(status_code=401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
@@ -581,3 +549,21 @@ async def get_monthly_workout_count(year: str = Query(...), month: str = Query(.
   )
   
   return count
+
+@app.get("/api/analytics/overview")
+async def training_time(token: str = Depends(auth_scheme)):
+  try:
+    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+  except jwt.InvalidTokenError:
+    raise HTTPException(401, detail="Nieprawidłowy token", headers={"WWW-Authenticate": "Bearer"})
+  except jwt.ExpiredSignatureError:
+    raise HTTPException(401, detail="Token wygasł", headers={"WWW-Authenticate": "Bearer"})
+
+  user_id = payload.get("sub")
+  total_training_time = await get_total_training_time(user_id)
+  total_workouts = await get_total_workouts(user_id)
+
+  return {
+    "total_time": total_training_time,
+    "total_workouts": total_workouts
+  }
