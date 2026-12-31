@@ -50,6 +50,7 @@ export interface SessionExercise {
   rest_seconds: number
   completed_at?: string
   sets: ExerciseSet[]
+  equipment: string
 }
 
 export interface ExerciseSet {
@@ -165,15 +166,15 @@ export function calculateDuration(workout: WorkoutSession | Workout) {
 }
 
 export const equipment_photos = {
-  "dumbbell": "https://images.unsplash.com/photo-1734630341082-0fec0e10126c?q=80&w=897&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3Dhttps://images.unsplash.com/photo-1734630341082-0fec0e10126c?q=80&w=897&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-  "barbell": "https://images.unsplash.com/photo-1741478551825-e7e5c77a2247?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-  "kettlebell": "https://images.unsplash.com/photo-1601422407692-ec4eeec1d9b3?q=80&w=725&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-  "pulley": "https://images.unsplash.com/photo-1764426445439-681ca4a15c1d?q=80&w=671&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-  "bands": "https://images.unsplash.com/photo-1663054015287-9f16708a9991?q=80&w=869&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-  "cardio": "https://images.unsplash.com/photo-1662386392754-c0fe8e9dc7af?q=80&w=437&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-  "mat": "https://images.unsplash.com/photo-1746796751590-a8c0f15d4900?q=80&w=774&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-  "medicine ball": "https://images.unsplash.com/photo-1765302762700-81992a568be5?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-  "pull-up": "https://images.unsplash.com/photo-1772450014229-2a8b006893e9?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
+  "dumbbell": "https://images.unsplash.com/photo-1734630341082-0fec0e10126c?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3Dhttps://images.unsplash.com/photo-1734630341082-0fec0e10126c?q=80&w=897&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+  "barbell": "https://images.unsplash.com/photo-1741478551825-e7e5c77a2247?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+  "kettlebell": "https://images.unsplash.com/photo-1601422407692-ec4eeec1d9b3?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+  "pulley": "https://images.unsplash.com/photo-1764426445439-681ca4a15c1d?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+  "bands": "https://images.unsplash.com/photo-1663054015287-9f16708a9991?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+  "cardio": "https://images.unsplash.com/photo-1662386392754-c0fe8e9dc7af?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+  "mat": "https://images.unsplash.com/photo-1746796751590-a8c0f15d4900?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+  "medicine ball": "https://images.unsplash.com/photo-1765302762700-81992a568be5?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+  "pull-up": "https://images.unsplash.com/photo-1772450014229-2a8b006893e9?q=90&w=1920&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
 }
 
 export function getExerciseLabel(exercises: SessionExercise[]) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { calculateDuration, get_most_common, equipment_photos, getExerciseLabel, type WorkoutSession, type ExerciseSet, getSession, restoreDraft, saveLocal, removeLocal, update_session } from "../utils/workout"
+import { calculateDuration, get_most_common, equipment_photos, getExerciseLabel, type WorkoutSession, type ExerciseSet, getSession, restoreDraft, saveLocal, removeLocal, update_session, type SessionExercise } from "../utils/workout"
 import { ReturnTo, WorkoutLogo } from "./shared"
 import "../css/workout.css"
 import { IconArrowNarrowLeft, IconBarbell, IconBulb, IconCalendar, IconCheck, IconChevronRight, IconClock, IconFlag, IconHelpCircle, IconHome, IconLogs, IconMaximize, IconPlayerPause, IconPlayerPlay, IconStack2, IconTarget, IconTargetArrow, IconX } from "@tabler/icons-react"
@@ -241,6 +241,34 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
     }
   }
 
+  function RenderEquipmentImg() {
+    if (!workout) return
+
+    const exercise : SessionExercise = workout.exercises[currentExercise - 1]
+    let src = equipment_photos["dumbbell"] 
+    
+    switch (exercise.equipment) {
+      case "barbell":
+        src = equipment_photos["barbell"]
+        break
+      case "dumbbell":
+        src = equipment_photos["dumbbell"]
+        break
+      case "machine":
+      case "cable":
+        src = equipment_photos["pulley"]
+        break
+      case "bodyweight":
+        src = equipment_photos["pull-up"]
+        break
+      case "band":
+        src = equipment_photos["bands"]
+        break
+    }
+  
+    return <img src={src} alt="Panel photo" />
+  }
+
   return (
     <section className="session-section container" ref={sectionRef}>
       {loadError ? <div role="alert" className="alert">
@@ -383,7 +411,7 @@ function Session({ schemaId, sessionId }: { schemaId: string, sessionId: string 
             </div>
           </div>
           <div className="session-h" onClick={() => {setDemonstration(true)}}>
-            <img src={equipment_photos.dumbbell} alt="Panel photo" />
+            { RenderEquipmentImg() }
             <div className="controls">
               <span className="i-play">
                 <IconPlayerPlay stroke={2} />

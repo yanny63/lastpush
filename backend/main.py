@@ -449,7 +449,7 @@ def load_session(schema_id, user_id, create=False):
       cur.execute("SELECT min(weekday) AS weekday FROM workout_schedule_days WHERE schema_id = %s", (schema_id,))
       session["weekday"] = cur.fetchone()["weekday"]
       cur.execute(
-        """SELECT e.id, ex.name AS exercise_name, ex.muscle_group, ex.video_url, e.position, e.notes,
+        """SELECT e.id, ex.name AS exercise_name, ex.muscle_group, ex.equipment, ex.video_url, e.position, e.notes,
                   e.rest_seconds, e.target_reps_min, e.target_reps_max, e.target_sets, ex.image_url,
                   COALESCE(json_agg(s ORDER BY s.set_number) FILTER (WHERE s.id IS NOT NULL), '[]') AS sets
            FROM workout_exercises e
